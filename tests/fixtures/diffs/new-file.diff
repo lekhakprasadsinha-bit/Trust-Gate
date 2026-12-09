@@ -1,0 +1,8 @@
+diff --git a/src/greet.ts b/src/greet.ts
+new file mode 100644
+index 0000000..3333333
+--- /dev/null
++++ b/src/greet.ts
+@@ -0,0 +1,2 @@
++export const greet = (name: string) => `Hello ${name}`;
++export const wave = "o/";
