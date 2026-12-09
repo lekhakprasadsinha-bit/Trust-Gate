@@ -1,0 +1,58 @@
+# Built with Antigravity IDE
+name: TrustGate CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: trustgate-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npm install --prefix tests/e2e --ignore-scripts --no-audit
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run test:coverage
+      - run: npm run test:frontend:coverage
+      - run: npm run format:check
+      - run: npm run build
+      - run: node tests/e2e/node_modules/@playwright/test/cli.js install --with-deps chromium
+      - run: npm run test:e2e
+      - name: Scan proposed changes offline
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ && "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]
+          base=$(git merge-base "$BASE_SHA" "$HEAD_SHA") || { echo "Missing PR history"; exit 2; }
+          if git diff --quiet "$base" "$HEAD_SHA" --; then
+            echo "No changed files to scan."
+            exit 0
+          else
+            status=$?
+            [[ $status == 1 ]] || exit "$status"
+          fi
+          marker=$(cat /proc/sys/kernel/random/uuid)
+          echo "::stop-commands::$marker"
+          trap 'echo "::$marker::"' EXIT
+          git diff --no-ext-diff --no-textconv --no-renames "$base" "$HEAD_SHA" -- | node dist/node/cli/scan.js --stdin --fail-on block
