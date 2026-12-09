@@ -1,4 +1,5 @@
 // Built with Antigravity IDE
+import { redactSecrets } from "../redact.js";
 import type { AddedLine, DiffFile, DiffFileStatus } from "../types.js";
 import { DiffParseError } from "./errors.js";
 import { readGitHeaderPaths, readPath } from "./gitPath.js";
@@ -11,6 +12,7 @@ const NULL_PATH = "/dev/null";
 const HUNK_HEADER = /^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
 
 interface FileDraft {
+  containsPrivateKeyBoundary?: boolean;
   path: string;
   status: DiffFileStatus;
   addedLines: AddedLine[];
@@ -41,8 +43,16 @@ function consumeHunkLine(line: string, hunk: Hunk, file: FileDraft): boolean {
   const marker = line[0] ?? " ";
   if (marker === "\\") return true;
   if (hunk.oldRemaining <= 0 && hunk.newRemaining <= 0) return false;
+  if (/^[ +-].*-----((?:BEGIN|END) (?:[A-Z]+ )?PRIVATE KEY(?: BLOCK)?)-----/.test(line))
+    file.containsPrivateKeyBoundary = true;
   if (marker === "+") {
-    file.addedLines.push({ line: hunk.nextLine, text: line.slice(1, MAX_LINE_LENGTH + 1) });
+    const text = line.slice(1);
+    const clipped = text.length > MAX_LINE_LENGTH;
+    file.addedLines.push({
+      line: hunk.nextLine,
+      text: clipped ? redactSecrets(text).slice(0, MAX_LINE_LENGTH) : text,
+      ...(clipped && { fullText: text }),
+    });
     hunk.nextLine += 1;
     hunk.newRemaining -= 1;
   } else if (marker === "-") {
@@ -84,8 +94,21 @@ function applyBinaryLine(file: FileDraft, line: string): void {
   applyPathHeaders(file, `--- ${paths.slice(0, split)}`, `+++ ${paths.slice(split + 5)}`);
 }
 
-function toDiffFile({ path, status, addedLines, removedCount }: FileDraft): DiffFile {
-  return { path, status, isTest: isTestPath(path), addedLines, removedCount };
+function toDiffFile({
+  path,
+  status,
+  addedLines,
+  removedCount,
+  containsPrivateKeyBoundary,
+}: FileDraft): DiffFile {
+  return {
+    path,
+    status,
+    isTest: isTestPath(path),
+    addedLines,
+    removedCount,
+    ...(containsPrivateKeyBoundary && { containsPrivateKeyBoundary }),
+  };
 }
 
 export function parseDiff(

@@ -2,8 +2,8 @@
 import { cleanDiff, riskyDiff } from "../samples/diffs.js";
 export function SampleButtons({ edit }: { edit: (text: string, label: string) => void }) {
   return (
-    <div className="samples">
-      <span>Load sample</span>
+    <div className="samples" role="group" aria-label="Load sample">
+      <span aria-hidden="true">Load sample</span>
       {[
         ["Risky AI PR", riskyDiff],
         ["Clean PR", cleanDiff],

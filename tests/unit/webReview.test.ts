@@ -142,3 +142,15 @@ it("returns a safe message when a successful response contains unreadable JSON",
     "unreadable response",
   );
 });
+
+it("keeps untrusted remediation text inert in checklist Markdown", () => {
+  const result = analyzeLocal(riskyDiff);
+  const first = result.findings[0];
+  if (!first) throw new Error("Missing sample finding");
+  first.fix = "Inspect <b>markup</b> and [link](https://example.invalid)";
+  const priorities = checklist(result, "local")
+    .split("## Remediation priorities")[1]
+    ?.split("## Rule findings")[0];
+  expect(priorities).toContain("&lt;b&gt;");
+  expect(priorities).toContain("\\[link\\]");
+});

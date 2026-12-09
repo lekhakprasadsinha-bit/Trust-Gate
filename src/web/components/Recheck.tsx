@@ -4,6 +4,17 @@ import { analyzeLocal } from "../api/client.js";
 import { applySuggestions } from "../api/recheck.js";
 import { redactSecrets } from "../../core/redact.js";
 import type { AiFix } from "../../core/types.js";
+import { compareRecovery, summarizeRecovery } from "../insights/recovery.js";
+import { RecoveryTimeline, type RecoveryOutcome } from "./RecoveryTimeline.js";
+
+/** Candidate diff for one patch, or undefined when it does not match the added lines exactly. */
+function previewPatch(diff: string, patch: string): string | undefined {
+  try {
+    return applySuggestions(diff, [patch]);
+  } catch {
+    return undefined;
+  }
+}
 
 export function Recheck({
   diff,
@@ -17,55 +28,48 @@ export function Recheck({
   const [selected, setSelected] = useState<number[]>([]);
   const [message, setMessage] = useState("");
   const [candidate, setCandidate] = useState(diff);
-  function update(text: string, valid = false) {
+  const [outcome, setOutcome] = useState<RecoveryOutcome | undefined>(undefined);
+  const [editing, setEditing] = useState(false);
+  function update(text: string, valid = false, next?: RecoveryOutcome) {
     setMessage(text);
+    setOutcome(next);
     onComparison?.(valid ? redactSecrets(text) : "");
   }
-  function recheck(edited = false) {
+  /** Analyzes the baseline and the diff built by `build`, entirely in memory. */
+  function verify(build: () => string, via: string) {
     try {
-      const before = analyzeLocal(diff),
-        after = analyzeLocal(
-          edited
-            ? candidate
-            : applySuggestions(
-                diff,
-                fixes.filter((_, i) => selected.includes(i)).map((f) => f.patch),
-              ),
-        );
-      const remaining = new Set(after.findings.map((f) => f.id));
-      const resolved = before.findings.filter((f) => !remaining.has(f.id));
-      const original = new Set(before.findings.map((f) => f.id));
-      update(
-        "Local rules comparison: " +
-          String(before.trustScore) +
-          " (" +
-          before.verdict +
-          ") to " +
-          String(after.trustScore) +
-          " (" +
-          after.verdict +
-          "). Score change: " +
-          String(after.trustScore - before.trustScore) +
-          ". Resolved: " +
-          (resolved.map((f) => f.message).join("; ") || "none") +
-          ". Remaining: " +
-          (after.findings
-            .filter((f) => original.has(f.id))
-            .map((f) => f.message)
-            .join("; ") || "none") +
-          ". Newly introduced: " +
-          (after.findings
-            .filter((f) => !original.has(f.id))
-            .map((f) => f.message)
-            .join("; ") || "none") +
-          ".",
-        true,
-      );
+      const comparison = compareRecovery(analyzeLocal(diff), analyzeLocal(build()));
+      update(summarizeRecovery(comparison), true, { comparison, via });
     } catch {
       update(
         "Cannot recheck these patches against the available diff. Select exact replacements of added lines.",
       );
     }
+  }
+  function recheck(edited = false) {
+    verify(
+      () =>
+        edited
+          ? candidate
+          : applySuggestions(
+              diff,
+              fixes.filter((_, i) => selected.includes(i)).map((f) => f.patch),
+            ),
+      edited
+        ? "Edited candidate diff"
+        : "Applied in memory: " + selected.map((i) => "patch " + String(i + 1)).join(", "),
+    );
+  }
+  function apply(index: number) {
+    verify(
+      () => {
+        const next = applySuggestions(diff, [fixes[index]?.patch ?? ""]);
+        setCandidate(next);
+        setEditing(true);
+        return next;
+      },
+      "Patch " + String(index + 1) + " applied to the recheck box (in memory)",
+    );
   }
   return (
     <section className="panel pad">
@@ -96,7 +100,38 @@ export function Recheck({
       >
         Recheck selected patches
       </button>
-      <details>
+      {fixes.length > 0 && (
+        <ul className="applylist" aria-label="Patch validation">
+          {fixes.map((f, i) => {
+            const valid = previewPatch(diff, f.patch) !== undefined;
+            return (
+              <li key={i}>
+                <span>
+                  Patch {i + 1} ·{" "}
+                  {valid
+                    ? "validated: replaces added lines exactly"
+                    : "not applicable: does not match the added lines"}
+                </span>
+                <button
+                  type="button"
+                  disabled={!valid}
+                  onClick={() => {
+                    apply(i);
+                  }}
+                >
+                  Apply patch {i + 1} to recheck box
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <details
+        open={editing}
+        onToggle={(e) => {
+          setEditing(e.currentTarget.open);
+        }}
+      >
         <summary>Edit a candidate diff</summary>
         <label>
           Candidate unified diff
@@ -124,6 +159,7 @@ export function Recheck({
         tests to verify behavior.
       </small>
       <p role="status">{redactSecrets(message)}</p>
+      <RecoveryTimeline outcome={outcome} />
     </section>
   );
 }

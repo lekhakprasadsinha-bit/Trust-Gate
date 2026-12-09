@@ -3,17 +3,20 @@ import { useState } from "react";
 import type { AnalysisResult } from "../../core/types.js";
 import { redactSecrets } from "../../core/redact.js";
 import { FindingCard } from "./FindingCard.js";
+import { RiskMatrix } from "./RiskMatrix.js";
 export function FileRiskList({ result: r }: { result: AnalysisResult }) {
   const [severity, setSeverity] = useState("");
   const [detector, setDetector] = useState("");
   const [source, setSource] = useState("");
   const [query, setQuery] = useState("");
-  const active = Boolean(severity || detector || source || query);
+  const [matrixFile, setMatrixFile] = useState("");
+  const active = Boolean(severity || detector || source || query || matrixFile);
   const visible = r.findings.filter(
     (f) =>
       (!severity || f.severity === severity) &&
       (!detector || f.detector === detector) &&
       (!source || f.source === source) &&
+      (!matrixFile || f.file === matrixFile) &&
       redactSecrets(f.file).toLowerCase().includes(query.trim().toLowerCase()),
   );
   const paths = new Set(r.files.map((f) => f.path));
@@ -24,6 +27,15 @@ export function FileRiskList({ result: r }: { result: AnalysisResult }) {
         <h2>File risk</h2>
         <small>Ranked by rule risk</small>
       </div>
+      <RiskMatrix
+        result={r}
+        detector={detector}
+        file={matrixFile}
+        onSelect={(nextDetector, nextFile) => {
+          setDetector(nextDetector);
+          setMatrixFile(nextFile);
+        }}
+      />
       <div className="pad filters">
         {(
           [
@@ -70,6 +82,7 @@ export function FileRiskList({ result: r }: { result: AnalysisResult }) {
           disabled={!active}
           onClick={() => {
             setQuery("");
+            setMatrixFile("");
             setSource("");
             setDetector("");
             setSeverity("");
@@ -104,7 +117,7 @@ export function FileRiskList({ result: r }: { result: AnalysisResult }) {
         <div className="pad">
           <h3>Pull request findings</h3>
           {other.map((f) => (
-            <FindingCard finding={f} key={f.id} />
+            <FindingCard finding={f} key={f.id} level={4} />
           ))}
         </div>
       )}

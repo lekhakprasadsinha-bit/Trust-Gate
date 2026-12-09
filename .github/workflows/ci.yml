@@ -25,7 +25,8 @@ jobs:
           node-version: "22"
           cache: npm
       - run: npm ci
-      - run: npm install --prefix tests/e2e --ignore-scripts --no-audit
+      - run: npm ci --prefix tests/e2e --ignore-scripts --no-audit
+      - run: npm audit --omit=dev --audit-level=high
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test

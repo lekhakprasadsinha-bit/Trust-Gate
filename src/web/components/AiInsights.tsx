@@ -74,6 +74,10 @@ export function AiInsights({ result, local }: { result: AnalysisResult; local: b
                   <small>Removed lines start with −. Added lines start with +.</small>
                 )}
                 <pre
+                  // A scrollable code region must be keyboard focusable (WCAG 2.1.1).
+                  // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+                  tabIndex={0}
+                  role="region"
                   aria-label={
                     item.file.endsWith(".patch") ? "Proposed unified diff" : "Suggested test code"
                   }

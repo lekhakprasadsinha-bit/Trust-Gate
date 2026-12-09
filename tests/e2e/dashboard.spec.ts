@@ -255,13 +255,26 @@ test("real-browser clipboard handles denied permissions and copies checklist, pa
   context,
 }) => {
   await page.goto("/");
-  await context.clearPermissions();
+  const session = await context.newCDPSession(page);
+  const { targetInfo } = await session.send("Target.getTargetInfo");
+  const browserContextId = targetInfo.browserContextId;
+  if (!browserContextId) throw new Error("Browser context missing");
+  const origin = new URL(page.url()).origin;
+  for (const allowWithoutSanitization of [false, true]) {
+    await session.send("Browser.setPermission", {
+      permission: { name: "clipboard-write", allowWithoutSanitization },
+      setting: "denied",
+      origin,
+      browserContextId,
+    });
+  }
   await page.getByRole("button", { name: /Copy checklist/ }).click();
   await expect(page.locator(".export [role='status']")).toHaveText(
     "Clipboard unavailable. Select the text or download the report.",
   );
 
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await context.clearPermissions();
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin });
   await page.getByRole("button", { name: /Copy checklist/ }).click();
   await expect(page.locator(".export [role='status']")).toHaveText("Copied.");
   const copiedChecklist = await page.evaluate(() => navigator.clipboard.readText());
@@ -337,4 +350,25 @@ test("public diff import waits for submission and selective recheck stays local"
   await expect(page.getByText(/Local rules comparison:/)).toContainText("Resolved:");
   expect(submissions).toBe(1);
   await scan(page);
+});
+
+test("text preferences resize controls and preserve accessible landmarks", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.goto("/");
+  const submit = page.getByRole("button", { name: "Analyze changes" });
+  const size = () => submit.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  const before = await size();
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "200%";
+  });
+  expect(await size()).toBeCloseTo(before * 2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(768);
+  await expect(
+    page.getByRole("banner").getByRole("link", { name: "TrustGate", exact: true }),
+  ).toBeVisible();
+  const tree = await page.locator("main").ariaSnapshot();
+  expect(tree).toContain('heading "Pull request review" [level=1]');
+  expect(tree).toContain('checkbox "Local Only" [checked]');
+  await submit.press("Enter");
+  await expect(page.locator("#results")).toBeFocused();
 });

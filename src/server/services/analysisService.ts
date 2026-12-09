@@ -36,10 +36,12 @@ export function createAnalysisService({ config, registry, reviewer, logger, now 
       diff,
       mode,
       requestId,
+      signal,
     }: {
       diff: string;
       mode: "full" | "rules";
       requestId: string;
+      signal?: AbortSignal;
     }) {
       const start = now();
       let files;
@@ -66,7 +68,8 @@ export function createAnalysisService({ config, registry, reviewer, logger, now 
         context: { packages, offline, now: new Date(start).toISOString() },
       });
       if (mode === "full") {
-        if (!reviewer.isAvailable()) result.ai = { status: "unavailable" };
+        if (signal?.aborted) result.ai = { status: "skipped" };
+        else if (!reviewer.isAvailable()) result.ai = { status: "unavailable" };
         else if (!limiter.hit("global").allowed)
           result.ai = {
             status: "skipped",
@@ -79,6 +82,7 @@ export function createAnalysisService({ config, registry, reviewer, logger, now 
               await reviewer.review(
                 structuredClone({ files, result }),
                 () => limiter.hit("global").allowed,
+                signal,
               ),
             );
           } catch (error) {

@@ -139,3 +139,10 @@ it("caps names", async () => {
   expect(results.get("p-two")).toBe("unknown");
   expect(fn).toHaveBeenCalledTimes(1);
 });
+
+it("keeps credential-shaped package names off the network", async () => {
+  const fn = vi.fn<typeof fetch>();
+  const name = ["xo", "xb-", "12ab".repeat(6)].join("");
+  expect((await setup(fn).lookupMany([name])).get(name)).toBe("unknown");
+  expect(fn).not.toHaveBeenCalled();
+});

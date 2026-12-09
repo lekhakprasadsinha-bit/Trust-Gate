@@ -41,14 +41,18 @@ export function createReviewGeneration(
   const available = Boolean(config.GEMINI_API_KEY?.trim() && config.GEMINI_MODEL.trim());
   return {
     isAvailable: () => available,
-    async review({ files, result }, reserveFallback) {
+    async review({ files, result }, reserveFallback, requestSignal) {
       if (!available) throw new ReviewFailure("ReviewRejected");
       const deadline = now() + 12000;
       const controller = new AbortController();
+      const signal = requestSignal
+        ? AbortSignal.any([controller.signal, requestSignal])
+        : controller.signal;
+      signal.throwIfAborted();
       const context = buildReviewContext(files, result);
       if (!context.excerpts.length) throw new ReviewFailure("ReviewRejected");
       const expired = new Promise<never>((_, reject) => {
-        controller.signal.addEventListener(
+        signal.addEventListener(
           "abort",
           () => {
             reject(new ReviewFailure("ReviewTimeout"));
@@ -69,7 +73,7 @@ export function createReviewGeneration(
             model,
             instruction: reviewInstruction,
             contents: context.contents,
-            signal: controller.signal,
+            signal,
           }),
         ]);
       }
@@ -80,6 +84,7 @@ export function createReviewGeneration(
         } catch (error) {
           const category = classify(error);
           if (
+            signal.aborted ||
             category !== "ReviewUnavailable" ||
             config.GEMINI_FALLBACK_MODEL === config.GEMINI_MODEL ||
             deadline - now() < 1000 ||

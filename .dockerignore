@@ -6,6 +6,8 @@
 !vite.config.ts
 !src/
 !src/**
+!public/
+!public/**
 !.trustgateignore
 !Dockerfile
 !.dockerignore

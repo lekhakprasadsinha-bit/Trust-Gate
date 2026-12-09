@@ -63,3 +63,11 @@ describe("redaction is idempotent", () => {
     expect(redactSecrets(once)).toBe(once);
   });
 });
+
+it("redacts password-bearing connection URLs without removing their hosts", () => {
+  const password = fake.fakePassword();
+  const text = "postgresql://review:" + password + "@example.invalid/db";
+  const result = redactSecrets(text);
+  expect(result).toBe("postgresql://review:[REDACTED:urlPassword]@example.invalid/db");
+  expect(redactSecrets(result)).toBe(result);
+});

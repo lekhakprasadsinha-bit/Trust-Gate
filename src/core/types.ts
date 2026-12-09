@@ -37,11 +37,14 @@ export interface Finding {
 export type DiffFileStatus = "added" | "modified" | "deleted" | "renamed";
 
 export interface AddedLine {
+  /** Original text of a clipped line, used only for credential scanning. */
+  fullText?: string;
   line: number;
   text: string;
 }
 
 export interface DiffFile {
+  containsPrivateKeyBoundary?: boolean;
   path: string;
   status: DiffFileStatus;
   isTest: boolean;

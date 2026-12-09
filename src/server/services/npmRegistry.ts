@@ -1,4 +1,5 @@
 // Built with Antigravity IDE
+import { findSecrets } from "../../core/secretPatterns.js";
 import { popularPackages } from "../../core/data/popularPackages.js";
 import { isValidPackageName } from "../../core/detectors/packages.js";
 import type { PackageLookup } from "../../core/types.js";
@@ -108,7 +109,7 @@ export function createNpmRegistryClient({
       const queue: string[] = [];
       for (const name of new Set(names)) {
         result.set(name, "unknown");
-        if (!isValidPackageName(name)) continue;
+        if (!isValidPackageName(name) || findSecrets(name).length) continue;
         if (popular.has(name)) {
           result.set(name, { exists: true });
           continue;

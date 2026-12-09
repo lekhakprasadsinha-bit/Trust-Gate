@@ -1,4 +1,5 @@
 // Built with Antigravity IDE
+import { safePath } from "../../core/diff/safePath.js";
 import { validatedFiles } from "./client.js";
 
 // Only replace lines already added by a canonical diff. Equal line counts preserve
@@ -53,7 +54,7 @@ export function applySuggestions(original: string, patches: string[]): string {
     if (
       !file ||
       !/^[\w./-]+$/.test(file) ||
-      file.split("/").some((part) => !part || part === "." || part === ".." || part === ".git") ||
+      !safePath(file) ||
       from !== "--- a/" + file ||
       to !== "+++ b/" + file ||
       !files.some((f) => f.path === file)

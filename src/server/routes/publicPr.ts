@@ -12,7 +12,9 @@ const publicUrl =
 export function publicPrRoutes(config: Env, now: () => number, fetchPr: typeof fetch) {
   const app = new Hono<Runtime>();
   app.get("/", rateLimit(config.RATE_LIMIT_PER_MINUTE, config.TRUST_PROXY_HOPS, now), async (c) => {
-    const input = c.req.query("url") ?? "";
+    const query = new URL(c.req.url).searchParams;
+    if (query.size !== 1) return errorResponse(c, "INVALID_REQUEST");
+    const input = query.get("url") ?? "";
     const match = publicUrl.exec(input);
     if (match?.[0] !== input || match[2] === "." || match[2] === "..")
       return errorResponse(c, "INVALID_REQUEST");
@@ -27,7 +29,7 @@ export function publicPrRoutes(config: Env, now: () => number, fetchPr: typeof f
         {
           headers: { Accept: "application/vnd.github.diff", "User-Agent": "TrustGate" },
           redirect: "error",
-          signal: controller.signal,
+          signal: AbortSignal.any([controller.signal, c.req.raw.signal]),
           credentials: "omit",
         },
       );

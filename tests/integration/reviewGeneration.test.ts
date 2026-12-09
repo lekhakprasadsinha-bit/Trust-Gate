@@ -8,7 +8,7 @@ import {
   type Generate,
 } from "../../src/server/services/reviewGeneration.js";
 import { createLogger } from "../../src/server/services/logger.js";
-import { googleApiKey } from "../fixtures/fakeSecrets.js";
+import { googleApiKey, privateKeyHeader } from "../fixtures/fakeSecrets.js";
 afterEach(() => vi.useRealTimers());
 const clean = "diff --git a/notes.md b/notes.md\n@@ -0,0 +1 @@\n+hello";
 const good = JSON.stringify({
@@ -133,4 +133,37 @@ it.each([
   ".npmrc",
 ])("omits sensitive file %s from advisory context", (file) => {
   expect(isReviewPath(file)).toBe(false);
+});
+
+it("cancels pending generation without using a fallback", async () => {
+  const caller = new AbortController();
+  const generate = vi.fn<Generate>(({ signal }) => {
+    caller.abort();
+    expect(signal.aborted).toBe(true);
+    return Promise.reject(new TypeError("canceled"));
+  });
+  const { app } = harness(generate);
+  const response = await app.request("/api/analyze", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ diff: clean }),
+    signal: caller.signal,
+  });
+  expect(await response.json()).toMatchObject({ ai: { status: "unavailable" }, trustScore: 100 });
+  expect(generate).toHaveBeenCalledTimes(1);
+});
+
+it("withholds a changed key body when the delimiter appears only in hunk context", async () => {
+  const generate = vi.fn<Generate>().mockResolvedValue(good);
+  const body = "MIIEow".repeat(8);
+  const pem = [
+    "diff --git a/key.txt b/key.txt",
+    "@@ -1 +1,2 @@",
+    " " + privateKeyHeader(),
+    "+" + body,
+  ].join("\n");
+  const response = await harness(generate).post(pem + "\n" + clean);
+  expect(response.status).toBe(200);
+  expect(generate).toHaveBeenCalledTimes(1);
+  expect(generate.mock.calls[0]?.[0].contents).not.toContain(body);
 });

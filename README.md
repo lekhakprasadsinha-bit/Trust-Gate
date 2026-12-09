@@ -14,7 +14,7 @@ Deterministic security, reliability, and AI-code risk gating for pull requests �
 ![Vite](https://img.shields.io/badge/Vite-8-646CFF?style=flat-square)
 ![Hono](https://img.shields.io/badge/Hono-Serverless%20%2B%20Node-E36002?style=flat-square)
 ![Gemini](https://img.shields.io/badge/Gemini-Advisory%20AI-4285F4?style=flat-square)
-![Vitest](https://img.shields.io/badge/Vitest-772%20Tests-6E9F18?style=flat-square)
+![Vitest](https://img.shields.io/badge/Vitest-900%20Tests-6E9F18?style=flat-square)
 ![Playwright](https://img.shields.io/badge/Playwright%20%2B%20axe-0%20Violations-2EAD33?style=flat-square)
 
 ![TrustGate workspace showing BLOCK verdict, Trust Score breakdown, and interactive file-risk filters](docs/screens/dashboard.jpg)
@@ -72,9 +72,10 @@ Use **Try AI Review with sample** to inspect the full remediation workflow on sy
 ![TrustGate remediation view with unified patch preview, in-memory Fix and Recheck comparison, checklist export, and CI workflow generator](docs/screens/remediation.jpg)
 
 - **Public PR Import (`GET /api/public-pr`)**: Validates canonical `https://github.com/{owner}/{repo}/pull/{number}` URLs, targets fixed `api.github.com` endpoints with `redirect: "error"`, enforces a 6-second timeout and 200,000-character / 800 KB / 300-file limits, rate-limits per IP, and disables itself cleanly in **Local Only** mode.
-- **Patch Preview & Selective Recheck**: Displays AI-proposed patches with line-level `+` / `-` styling, plain-text XSS-safe rendering, unverified labels, Copy/Download `.patch`, strict unified diff hunk validation, selective in-memory patch application (`applySuggestions`), and editable candidate diff recheck showing **Original vs. Candidate Trust Score**, delta, and resolved/remaining/newly introduced findings.
+- **Interactive Findings, Matrix & Accessibility Controls**: Includes the **Risk Intelligence Matrix** (detector × file interactive filter buttons), Severity/Detector/Source/File path filters, auto-expanded highest-risk files, finding deductions, and text-size accessibility preferences.
+- **Patch Preview, Selective Recheck & Recovery Timeline**: Displays AI-proposed patches with line-level `+` / `-` styling, plain-text XSS-safe rendering, unverified labels, Copy/Download `.patch`, strict unified diff hunk validation (`safePath`), selective in-memory patch application (`applySuggestions`), editable candidate diff recheck, and the **Trust Recovery Timeline** (`Baseline Scan -> Patch Applied -> Verified Recheck` with Score Delta and resolved/remaining/introduced counts).
 - **Redacted Exports & Team Governance**:
-  - **Markdown Checklist & JSON Report**: Includes per-detector execution status (`passed` / `flagged` / `not-run`), score breakdown, remediation priorities, findings with redacted evidence, AI notes, candidate recheck summary, and limitations.
+  - **Markdown Checklist, JSON & SARIF 2.1.0 Reports**: Includes per-detector execution status (`passed` / `flagged` / `not-run`), score breakdown, remediation priorities, findings with redacted evidence, AI notes, candidate recheck summary, SARIF 2.1.0 output (`Download SARIF`), and limitations.
   - **PR Comment & CI Gate Generator**: Generates a ready-to-paste Markdown PR comment and customizable `.github/workflows/trustgate.yml` (with SHA-pinned checkout/setup-node actions, `permissions: contents: read`, `persist-credentials: false`, and configurable `--min-score` + `--fail-on`).
 
 ![TrustGate clean PR MERGE verdict scoring 100 out of 100](docs/screens/merge.jpg)
@@ -102,16 +103,17 @@ See [architecture documentation](ARCHITECTURE.md) and [security & reporting](SEC
 
 ## Verified Quality & Security Metrics
 
-| Area                        | Command                                                     | Measured Result                                                                                                                                                                                                    |
-| --------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Static checks               | `npm run format:check && npm run lint && npm run typecheck` | Prettier, strict ESLint, and TypeScript (`tsc`) checks all passed (`exit code 0`).                                                                                                                                 |
-| Unit & API integration      | `npm test`                                                  | **772 tests passed across 41 test files**, including Hono HTTP, security, public PR, CLI `--min-score`, and Vercel serverless entry point tests.                                                                   |
-| Core, server & CLI coverage | `npm run test:coverage`                                     | **99.18% lines**, **97.94% statements**, **99.05% functions**, **94.18% branches**.                                                                                                                                |
-| Frontend coverage           | `npm run test:frontend:coverage`                            | **59 tests across 7 files** — **99.05% lines**, **97.91% statements**, **99.36% functions**, **91.38% branches**.                                                                                                  |
-| Production bundle           | `npm run build`                                             | Client: HTML **0.82 kB** (`0.44 kB` gzip), JS **372.67 kB** (`117.42 kB` gzip), CSS **10.11 kB** (`3.17 kB` gzip) + compiled Node server (`dist/node`).                                                            |
-| Browser & accessibility     | `npm run test:e2e && npm run test:a11y`                     | **15 Playwright Chromium tests passed** (`320px`–`1440px` reflow, keyboard navigation, clipboard, PR import, selective recheck); **2 `@axe` tests passed with 0 WCAG A/AA violations**.                            |
-| Repository hygiene          | Git & attribution audit                                     | Single branch `main`, `< 1 MB` source footprint, `0` tracked `.env*` secrets or disallowed tool references.                                                                                                        |
-| External live endpoints     | Live verification scope                                     | Hosted `trust-gate-two.vercel.app`, live Gemini API key calls, live GitHub PR fetches, live npm lookups, Docker daemon build, and Lighthouse CLI audit were not executed in this offline verification environment. |
+| Area                          | Command                                                     | Local result                                                                                                                                                            |
+| ----------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Static checks                 | `npm run format:check`, `npm run lint`, `npm run typecheck` | Formatting, lint and strict typechecking passed (`exit code 0`)                                                                                                         |
+| Unit and integration          | `npm test`                                                  | **900 tests passed across 44 files**                                                                                                                                    |
+| Core, server and CLI coverage | `npm run test:coverage`                                     | **97.85% statements**, **94.14% branches**, **98.75% functions**, **99.27% lines**                                                                                      |
+| Frontend coverage             | `npm run test:frontend:coverage`                            | **89 tests across 9 files** — **98.26% statements**, **92.75% branches**, **99.49% functions**, **99.22% lines**                                                        |
+| Production bundle             | `npm run build`                                             | HTML **0.78 kB** (`0.42 kB` gzip), JS **381.73 kB** (`120.56 kB` gzip), CSS **14.51 kB** (`4.20 kB` gzip) + compiled Node server (`dist/node`)                          |
+| Browser and accessibility     | `npm run test:e2e`, `npm run test:a11y`                     | **29 Playwright Chromium tests passed** (`320px`–`1440px` reflow, keyboard, matrix, timeline, SARIF, PR import); **12 `@axe` tests passed with 0 WCAG A/AA violations** |
+| External services & runtime   | Live endpoint checks                                        | Hosted `trust-gate-two.vercel.app`, live Gemini/GitHub/npm providers, `npm audit` DNS, Docker daemon build, and Lighthouse CLI remain unverified offline                |
+
+Online review integration tests used mocked upstream responses; E2E browser tests ran against the local built Node server (`dist/node/server/index.js`).
 
 ---
 
@@ -148,7 +150,7 @@ npm.cmd run --silent scan -- --file .\changes.diff --fail-on review --min-score 
 ### 3. Deploy to Vercel or Cloud Run
 
 - **Vercel**: [vercel.json](vercel.json) builds `dist/web`, rewrites non-API routes to `/index.html`, and maps `/api/*` to [api/[...route].ts](api/%5B...route%5D.ts) backed by Hono `createApp()`.
-- **Docker / Cloud Run**: Multi-stage non-root Node 22 container in [Dockerfile](Dockerfile) honoring `PORT`. Set `TRUST_PROXY_HOPS=1` on direct Cloud Run (`.run.app`) or `TRUST_PROXY_HOPS=2` behind a Google Cloud External Application Load Balancer (`0` by default for direct connections).
+- **Docker / Cloud Run**: Multi-stage non-root Node 22 container in [Dockerfile](Dockerfile) honoring `PORT`. Configure proxy trust for the verified ingress topology as described in [SECURITY.md](SECURITY.md).
 
 ---
 

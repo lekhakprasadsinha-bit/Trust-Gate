@@ -40,6 +40,11 @@ const SECRET_RULES: Readonly<Record<SecretKind, SecretRule>> = {
     confidence: "high",
     message: "Slack token committed. Revoke it in the workspace and issue a new one.",
   },
+  urlPassword: {
+    severity: "high",
+    confidence: "high",
+    message: "A connection URL contains an embedded password.",
+  },
   passwordAssignment: {
     severity: "high",
     confidence: "medium",
@@ -57,10 +62,10 @@ function scanLines(file: DiffFile): Finding[] {
   const isLowRiskPath = file.isTest || isDocPath(file.path);
   // Secret patterns are linear-time, so unlike other detectors every added line is scanned.
   // Skipping long lines would let padding hide a credential.
-  return file.addedLines.flatMap(({ line, text }) =>
-    findSecrets(text).flatMap(({ kind, start, end }, index) => {
+  return file.addedLines.flatMap(({ line, text, fullText }) =>
+    findSecrets(fullText ?? text).flatMap(({ kind, start, end }, index) => {
       const isPassword = kind === "passwordAssignment";
-      if (isPassword && PLACEHOLDER.test(text.slice(start, end))) return [];
+      if (isPassword && PLACEHOLDER.test((fullText ?? text).slice(start, end))) return [];
       const { severity, confidence, message } = SECRET_RULES[kind];
       const downgrade = isPassword && isLowRiskPath;
       return createFinding("secrets", {
@@ -69,7 +74,7 @@ function scanLines(file: DiffFile): Finding[] {
         line,
         severity: downgrade ? "low" : severity,
         confidence: downgrade ? "low" : confidence,
-        evidence: text,
+        evidence: fullText ? `[REDACTED:${kind}]` : text,
         message,
         fix: ROTATE_FIX,
       });

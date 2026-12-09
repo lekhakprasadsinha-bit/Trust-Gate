@@ -10,6 +10,7 @@ export type SecretKind =
   | "awsAccessKeyId"
   | "privateKeyHeader"
   | "slackToken"
+  | "urlPassword"
   | "passwordAssignment";
 
 export interface SecretPattern {
@@ -61,6 +62,13 @@ export const SECRET_PATTERNS: readonly SecretPattern[] = [
     flags: "g",
   },
   {
+    kind: "urlPassword",
+    description: "Password in URL credentials",
+    source:
+      "\\b(?:https?|postgres(?:ql)?|mysql|mongodb(?:\\+srv)?|rediss?):\\/\\/[^\\s/@:?#]+:(?<urlPassword>[^\\s/@?#]+)@",
+    flags: "dgi",
+  },
+  {
     kind: "passwordAssignment",
     description: "Hard-coded password, secret, API key or token",
     // The closing quote may be missing when a very long line was cut short.
@@ -78,7 +86,8 @@ export function findSecrets(line: string): SecretMatch[] {
     Array.from(line.matchAll(new RegExp(source, flags)), (match) => {
       const [start, end] = match.indices?.groups?.doubleQuoted ??
         match.indices?.groups?.singleQuoted ??
-        match.indices?.groups?.backtickQuoted ?? [match.index, match.index + match[0].length];
+        match.indices?.groups?.backtickQuoted ??
+        match.indices?.groups?.urlPassword ?? [match.index, match.index + match[0].length];
       return { kind, start, end, priority };
     }),
   )

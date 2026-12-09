@@ -32,9 +32,12 @@ it("resets expired bucket", () => {
   time = 2000;
   expect(limiter.hit("a").remaining).toBe(1);
 });
-it("drops oldest at capacity", () => {
-  for (const key of ["a", "b", "c"]) limiter.hit(key);
-  expect(limiter.hit("a").remaining).toBe(1);
+it("preserves active limits and shares a bounded overflow bucket", () => {
+  for (const key of ["a", "b", "a", "c", "d"]) limiter.hit(key);
+  expect(limiter.hit("a").allowed).toBe(false);
+  expect(limiter.hit("e").allowed).toBe(false);
+  time = 2000;
+  expect(limiter.hit("e").allowed).toBe(true);
 });
 it("keeps fresh buckets when pruning", () => {
   limiter.hit("a");

@@ -42,6 +42,24 @@ export function VerdictBanner({
         </h3>
         <p className="filelabel">{label}</p>
         <div className="score">
+          <svg
+            className={"ring " + r.verdict}
+            viewBox="0 0 100 100"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <circle className="ring-track" cx="50" cy="50" r="44" />
+            <circle
+              className="ring-fill"
+              cx="50"
+              cy="50"
+              r="44"
+              pathLength="100"
+              strokeDasharray="100"
+              strokeDashoffset={100 - r.trustScore}
+              transform="rotate(-90 50 50)"
+            />
+          </svg>
           <strong>{r.trustScore}</strong>
           <span>/ 100</span>
           <b>Trust Score</b>

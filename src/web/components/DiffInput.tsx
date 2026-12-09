@@ -25,11 +25,13 @@ export function DiffInput({ review: r }: { review: ReturnType<typeof useAnalyze>
     revision = useRef(0);
   const [prUrl, setPrUrl] = useState("");
   const [loading, setLoading] = useState(false);
+  const [importFailed, setImportFailed] = useState(false);
   const importRequest = useRef<AbortController | null>(null);
   function cancelImport() {
     importRequest.current?.abort();
     revision.current++;
     setLoading(false);
+    setImportFailed(false);
   }
   useEffect(() => () => importRequest.current?.abort(), []);
   function edit(text: string, label?: string) {
@@ -69,10 +71,12 @@ export function DiffInput({ review: r }: { review: ReturnType<typeof useAnalyze>
       validatedFiles(data.diff);
       if (!controller.signal.aborted && revision.current === id) edit(data.diff, data.reference);
     } catch (error) {
-      if (!controller.signal.aborted && revision.current === id)
+      if (!controller.signal.aborted && revision.current === id) {
+        setImportFailed(true);
         r.setError(
           error instanceof ReviewError ? error.message : "Could not load the public pull request.",
         );
+      }
     } finally {
       if (revision.current === id) setLoading(false);
     }
@@ -196,6 +200,8 @@ export function DiffInput({ review: r }: { review: ReturnType<typeof useAnalyze>
             <label htmlFor="pr-url">Public GitHub PR URL</label>
             <input
               id="pr-url"
+              aria-invalid={importFailed && Boolean(r.error)}
+              aria-describedby={importFailed && r.error ? "pr-help diff-error" : "pr-help"}
               value={prUrl}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
@@ -216,7 +222,7 @@ export function DiffInput({ review: r }: { review: ReturnType<typeof useAnalyze>
                 Cancel import
               </button>
             )}
-            <small>
+            <small id="pr-help">
               Loading retrieves the public diff. Select Analyze changes to submit it for review.
             </small>
           </div>

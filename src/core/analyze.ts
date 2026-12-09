@@ -1,4 +1,5 @@
 // Built with Antigravity IDE
+import { redactSecrets } from "./redact.js";
 import { parseDiff } from "./diff/parseDiff.js";
 import { computeFileRisks, computeTrustScore } from "./scoring/score.js";
 import { decideVerdict } from "./scoring/verdict.js";
@@ -67,8 +68,18 @@ export function analyzeParsedDiff(files: DiffFile[], options: AnalyzeOptions): A
   return {
     verdict: decideVerdict(findings, trustScore),
     trustScore,
-    files: computeFileRisks(files, findings),
-    findings,
+    files: computeFileRisks(files, findings).map((file) => ({
+      ...file,
+      path: redactSecrets(file.path),
+      reasons: file.reasons.map(redactSecrets),
+    })),
+    findings: findings.map((finding) => ({
+      ...finding,
+      id: redactSecrets(finding.id),
+      file: redactSecrets(finding.file),
+      message: redactSecrets(finding.message),
+      ...(finding.fix !== undefined && { fix: redactSecrets(finding.fix) }),
+    })),
     ai: { status: "skipped" },
     meta: {
       durationMs: performance.now() - startedAt,

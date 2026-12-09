@@ -5,7 +5,7 @@ import { FixedWindowLimiter } from "../lib/fixedWindowLimiter.js";
 import { errorResponse, type Runtime } from "./requestContext.js";
 
 function rightmostTrustedIps(header: string | undefined, hops: number): string[] | undefined {
-  if (!header || !Number.isInteger(hops) || hops <= 0) return undefined;
+  if (!header || header.length > 8192 || !Number.isInteger(hops) || hops <= 0) return undefined;
   const collected: string[] = [];
   let end = header.length;
   while (collected.length < hops && end > 0) {

@@ -7,6 +7,7 @@ interface Options {
 }
 export class FixedWindowLimiter {
   private buckets = new Map<string, { count: number; end: number }>();
+  private overflow?: { count: number; end: number };
   constructor(private options: Options) {}
   hit(key: string) {
     const { now, limit, windowMs, maxKeys } = this.options;
@@ -19,11 +20,13 @@ export class FixedWindowLimiter {
           if (b.end > time) break;
           this.buckets.delete(k);
         }
-        const oldest = this.buckets.keys().next();
-        if (this.buckets.size >= maxKeys && !oldest.done) this.buckets.delete(oldest.value);
       }
       bucket = { count: 0, end: time + windowMs };
-      this.buckets.set(key, bucket);
+      if (this.buckets.size < maxKeys) this.buckets.set(key, bucket);
+      else {
+        if (!this.overflow || this.overflow.end <= time) this.overflow = bucket;
+        bucket = this.overflow;
+      }
     }
     const allowed = bucket.count < limit;
     if (allowed) bucket.count++;

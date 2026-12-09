@@ -6,6 +6,7 @@ export interface AiReviewer {
   review: (
     input: { files: DiffFile[]; result: AnalysisResult },
     reserveFallback?: () => boolean,
+    requestSignal?: AbortSignal,
   ) => Promise<ReviewOutput>;
 }
 export function createDisabledReviewer(): AiReviewer {

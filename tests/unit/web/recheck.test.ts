@@ -25,3 +25,12 @@ it("rejects overlapping suggestions and ambiguous files", () => {
   expect(() => applySuggestions(original, [patch, patch])).toThrow();
   expect(() => applySuggestions(original + "\n" + original, [patch])).toThrow();
 });
+
+it.each([".env", ".Git/config", "src/NUL.ts"])(
+  "refuses sensitive or ambiguous patch paths (%s)",
+  (path) => {
+    expect(() =>
+      applySuggestions(original.replaceAll("app.ts", path), [patch.replaceAll("app.ts", path)]),
+    ).toThrow();
+  },
+);

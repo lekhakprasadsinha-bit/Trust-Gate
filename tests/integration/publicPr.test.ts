@@ -114,3 +114,29 @@ it("shares a rate limit across public PR URLs", async () => {
   expect((await app.request(path + "0")).status).toBe(429);
   expect(fetchPr).toHaveBeenCalledTimes(1);
 });
+
+it("stops the upstream fetch when its incoming request is canceled", async () => {
+  const caller = new AbortController();
+  let notify: () => void = () => undefined;
+  const started = new Promise<void>((resolve) => {
+    notify = resolve;
+  });
+  const fetchPr: typeof fetch = (_url, init) =>
+    new Promise((_resolve, reject) => {
+      notify();
+      init?.signal?.addEventListener(
+        "abort",
+        () => {
+          reject(new Error("canceled"));
+        },
+        { once: true },
+      );
+    });
+  const app = createApp({ config: loadEnv({ LOG_LEVEL: "error" }), fetchPr });
+  const pending = app.request("/api/public-pr?url=" + encodeURIComponent(url), {
+    signal: caller.signal,
+  });
+  await started;
+  caller.abort();
+  await expect(pending).resolves.toHaveProperty("status", 502);
+});

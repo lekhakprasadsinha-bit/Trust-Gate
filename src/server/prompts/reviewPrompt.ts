@@ -1,4 +1,5 @@
 // Built with Antigravity IDE
+import { safePath } from "../../core/diff/safePath.js";
 import { redactSecrets } from "../../core/redact.js";
 import type { AnalysisResult, DiffFile, Finding } from "../../core/types.js";
 
@@ -10,16 +11,7 @@ export const reviewInstruction = [
   "Separate fixes are {reference,patch} for supplied rule references. Patches are unverified, minimal single-file unified diffs starting with --- a/path and +++ b/path. Include hunk headers. Tests are {file,proposed,code,purpose,expected,edgeCases,reference}. Use a supplied rule reference when relevant. Give concrete test code, purpose, expected behavior and an array of edge cases. New files must be explicitly proposed JS/TS test files. Provide expected behavior and edge cases. Never claim tests were run.",
   "Use empty arrays where appropriate. Summarize only supplied excerpts. Return no other keys.",
 ].join(" ");
-export function safePath(path: string) {
-  return (
-    path.length > 0 &&
-    path.length <= 300 &&
-    !/[\\:%\p{Cc}]/u.test(path) &&
-    !/(?:^|\/)(?:\.git|\.env(?:\.[^/]*)?|\.ssh|\.aws|\.npmrc)(?:\/|$)/i.test(path) &&
-    path.split("/").every((part) => part !== "" && part !== "." && part !== "..") &&
-    redactSecrets(path) === path
-  );
-}
+export { safePath } from "../../core/diff/safePath.js";
 interface Excerpt {
   file: string;
   lines: { line: number; text: string }[];
@@ -48,7 +40,8 @@ export function buildReviewContext(files: DiffFile[], result: AnalysisResult) {
     if (
       excerpts.length === 8 ||
       !safePath(file.path) ||
-      file.addedLines.some((l) => l.text.includes("PRIVATE KEY"))
+      file.containsPrivateKeyBoundary ||
+      file.addedLines.some((l) => (l.fullText ?? l.text).includes("PRIVATE KEY"))
     ) {
       partial = true;
       continue;
@@ -63,9 +56,9 @@ export function buildReviewContext(files: DiffFile[], result: AnalysisResult) {
     );
     const lines: Excerpt["lines"] = [];
     const seen = new Set<number>();
-    for (const { line, text } of candidates) {
+    for (const { line, text, fullText } of candidates) {
       if (lines.length === 24) break;
-      if (seen.has(line) || text.length >= 2000) continue;
+      if (fullText !== undefined || seen.has(line) || text.length >= 2000) continue;
       seen.add(line);
       const safe = redactSecrets(text);
       if (safe.length > 400) partial = true;

@@ -18,8 +18,8 @@ export function App() {
       <SkipLink />
       <header>
         <div className="shell nav">
-          <a className="brand" href="#workspace">
-            <img src="/trustgate-icon.png" width={32} height={32} alt="TrustGate" />
+          <a className="brand" href="#main-content">
+            <img src="/trustgate-icon.png" width={32} height={32} alt="" />
             TrustGate
           </a>
           <span className="tagline">Know what you're merging.</span>
@@ -30,7 +30,7 @@ export function App() {
           </nav>
         </div>
       </header>
-      <main id="workspace" tabIndex={-1} className="shell">
+      <main id="main-content" tabIndex={-1} className="shell">
         <div className="intro">
           <h1>Pull request review</h1>
           <p>Review code changes for security, reliability, and risks in AI-generated code.</p>
@@ -42,7 +42,7 @@ export function App() {
         <p className="status" role="status">
           {review.notice}
         </p>
-        <section aria-labelledby="results">
+        <section aria-labelledby="results" aria-busy={review.busy}>
           <div className="resulttitle">
             <h2 id="results" tabIndex={-1}>
               Analysis results
@@ -72,8 +72,8 @@ export function App() {
           </div>
         </section>
         <TeamExports result={result} mode={mode} />
-        <footer>Sample diffs are synthetic and use fabricated credentials.</footer>
       </main>
+      <footer className="shell">Sample diffs are synthetic and use fabricated credentials.</footer>
     </>
   );
 }

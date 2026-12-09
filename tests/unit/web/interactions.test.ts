@@ -588,3 +588,106 @@ it("filters findings in FileRiskList, resets filters, and stores Recheck compari
   const exp = appTree().find((el) => el.props.comparison === "Score changed +10");
   expect(exp).toBeDefined();
 });
+
+it("syncs the Risk Intelligence Matrix with the findings filters", async () => {
+  const { FileRiskList } = await import("../../../src/web/components/FileRiskList.js");
+  const { RiskMatrix } = await import("../../../src/web/components/RiskMatrix.js");
+  const { analyzeLocal } = await import("../../../src/web/api/client.js");
+  const result = analyzeLocal(
+    [
+      "diff --git a/src/a.ts b/src/a.ts",
+      "--- a/src/a.ts",
+      "+++ b/src/a.ts",
+      "@@ -1 +1,2 @@",
+      "-const ok = 1;",
+      "+eval(userInput);",
+      "+document.write(x);",
+      "diff --git a/src/ab.ts b/src/ab.ts",
+      "--- a/src/ab.ts",
+      "+++ b/src/ab.ts",
+      "@@ -1 +1 @@",
+      "-const ok = 1;",
+      "+eval(other);",
+    ].join("\n"),
+  );
+  const tree = () => collectElements(renderWithHooks(() => FileRiskList({ result })));
+  const matrixProps = () =>
+    tree().find((el) => el.type === RiskMatrix)?.props as {
+      detector: string;
+      file: string;
+      onSelect: (d: string, f: string) => void;
+    };
+  const count = () => tree().find((el) => el.props.role === "status")?.props.children as unknown[];
+  expect(count()[0]).toBe(result.findings.length);
+  matrixProps().onSelect("riskyCode", "src/a.ts");
+  expect(matrixProps()).toMatchObject({ detector: "riskyCode", file: "src/a.ts" });
+  const exact = result.findings.filter((f) => f.detector === "riskyCode" && f.file === "src/a.ts");
+  expect(count()[0]).toBe(exact.length);
+  matrixProps().onSelect("", "");
+  expect(count()[0]).toBe(result.findings.length);
+  matrixProps().onSelect("", "src/a.ts");
+  const reset = tree().find((el) => el.type === "button" && el.props.children === "Reset filters");
+  (reset?.props.onClick as () => void)();
+  expect(matrixProps()).toMatchObject({ detector: "", file: "" });
+});
+
+const flat = (node: unknown): string =>
+  Array.isArray(node)
+    ? node.map(flat).join("")
+    : typeof node === "string" || typeof node === "number"
+      ? String(node)
+      : "";
+
+it("applies a validated patch to the recheck box and re-verifies in one click", async () => {
+  const { Recheck } = await import("../../../src/web/components/Recheck.js");
+  const { RecoveryTimeline } = await import("../../../src/web/components/RecoveryTimeline.js");
+  const diff =
+    "diff --git a/app.ts b/app.ts\n--- a/app.ts\n+++ b/app.ts\n@@ -1 +1 @@\n-old\n+eval(input)";
+  const fixes = [
+    {
+      findingId: "risk",
+      patch: "--- a/app.ts\n+++ b/app.ts\n@@ -1 +1 @@\n-eval(input)\n+parse(input)",
+    },
+    { findingId: "bad", patch: "bad" },
+  ];
+  const onComparison = vi.fn();
+  const tree = () => collectElements(renderWithHooks(() => Recheck({ diff, fixes, onComparison })));
+  const apply = (n: number) =>
+    tree().find(
+      (el) => el.type === "button" && flat(el.props.children).includes("Apply patch " + String(n)),
+    );
+  expect(apply(1)?.props.disabled).toBe(false);
+  expect(apply(2)?.props.disabled).toBe(true);
+  (apply(1)?.props.onClick as () => void)();
+  const status = () => tree().find((el) => el.props.role === "status")?.props.children;
+  expect(status()).toContain("Resolved:");
+  const timeline = tree().find((el) => el.type === RecoveryTimeline);
+  const outcome = timeline?.props.outcome as { comparison: { delta: number }; via: string };
+  expect(outcome.comparison.delta).toBeGreaterThan(0);
+  expect(outcome.via).toContain("Patch 1 applied to the recheck box");
+  const details = tree().find((el) => el.type === "details");
+  expect(details?.props.open).toBe(true);
+  const area = tree().find((el) => el.type === "textarea");
+  expect(area?.props.value).toContain("parse(input)");
+  expect(onComparison).toHaveBeenLastCalledWith(expect.stringContaining("Local rules comparison"));
+  (details?.props.onToggle as (e: { currentTarget: { open: boolean } }) => void)({
+    currentTarget: { open: false },
+  });
+  expect(tree().find((el) => el.type === "details")?.props.open).toBe(false);
+  (
+    tree().find((el) => el.type === "textarea")?.props.onChange as (e: {
+      target: { value: string };
+    }) => void
+  )({
+    target: { value: "x" },
+  });
+  expect(
+    (tree().find((el) => el.type === RecoveryTimeline)?.props as { outcome?: unknown }).outcome,
+  ).toBeUndefined();
+  (apply(1)?.props.onClick as () => void)();
+  const forced = tree().find(
+    (el) => el.type === "button" && el.props.children === "Recheck edited diff locally",
+  );
+  (forced?.props.onClick as () => void)();
+  expect(status()).toContain("Local rules comparison");
+});
