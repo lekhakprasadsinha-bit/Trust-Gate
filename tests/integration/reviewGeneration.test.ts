@@ -1,4 +1,5 @@
 // Built with Antigravity IDE
+import { safePath as isReviewPath } from "../../src/server/prompts/reviewPrompt.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { createApp } from "../../src/server/app.js";
 import { loadEnv } from "../../src/server/config/env.js";
@@ -121,4 +122,15 @@ it("keeps critical rule decision after contradictory output", async () => {
     throw Error();
   expect(full).toMatchObject({ findings: rules.findings, trustScore: rules.trustScore });
   expect(generate).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  ".env",
+  "config/.env.production",
+  ".git/config",
+  "keys/.ssh/id_rsa",
+  ".aws/credentials",
+  ".npmrc",
+])("omits sensitive file %s from advisory context", (file) => {
+  expect(isReviewPath(file)).toBe(false);
 });

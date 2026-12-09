@@ -12,7 +12,9 @@ import { requestContext, errorResponse, type Runtime } from "./middleware/reques
 import { securityHeaders } from "./middleware/securityHeaders.js";
 import { analyzeRoutes } from "./routes/analyze.js";
 import { capabilities } from "./routes/capabilities.js";
+import { publicPrRoutes } from "./routes/publicPr.js";
 export interface AppDeps extends Partial<AnalysisDeps> {
+  fetchPr?: typeof fetch;
   staticRoot?: string;
   staticDir?: string;
 }
@@ -36,6 +38,7 @@ export function createApp(options: AppDeps = {}) {
   });
   app.get("/api/health", (c) => c.json({ status: "ok" }));
   app.get("/api/capabilities", (c) => c.json(capabilities(deps)));
+  app.route("/api/public-pr", publicPrRoutes(config, now, options.fetchPr ?? fetch));
   app.route("/api/analyze", analyzeRoutes(deps));
   app.all("/api/*", (c) => errorResponse(c, "NOT_FOUND"));
   const root = options.staticDir ?? options.staticRoot ?? config.STATIC_DIR;

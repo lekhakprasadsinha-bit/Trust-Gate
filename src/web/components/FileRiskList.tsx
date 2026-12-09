@@ -14,7 +14,7 @@ export function FileRiskList({ result: r }: { result: AnalysisResult }) {
       {r.files.map((f) => {
         const findings = r.findings.filter((item) => item.file === f.path);
         return (
-          <details key={f.path}>
+          <details key={f.path} open={findings.length > 0 && r.findings[0]?.file === f.path}>
             <summary>
               <code>{redactSecrets(f.path)}</code>
               <span>{findings.length} findings</span>

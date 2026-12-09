@@ -1,5 +1,4 @@
 // Built with Antigravity IDE
-// Updated with Google Antigravity: bounded transposition-aware typosquat matching.
 import { popularPackages } from "../data/popularPackages.js";
 import type { Detector, DetectorContext, DiffFile, Finding, PackageLookup } from "../types.js";
 import { isAgentRuleFile } from "./agentRules.js";

@@ -570,3 +570,21 @@ small:empty {
     scroll-behavior: auto;
   }
 }
+
+.pr-import {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+.pr-import input {
+  min-width: 0;
+  width: 100%;
+  font: inherit;
+}
+
+.patch-add {
+  color: #a6edbd;
+}
+.patch-remove {
+  color: #ffbbbb;
+}

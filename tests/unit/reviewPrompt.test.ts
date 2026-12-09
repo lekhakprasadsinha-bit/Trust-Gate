@@ -51,7 +51,17 @@ const output = {
   summary: "Check inputs " + line,
   findings: [finding, finding],
   fixes: [{ reference: "r0-0", patch }],
-  tests: [{ file: "a.test.ts", proposed: true, code: "check empty inputs" }],
+  tests: [
+    {
+      file: "a.test.ts",
+      proposed: true,
+      code: "check empty inputs",
+      reference: "r0-0",
+      purpose: "Reject invalid input",
+      expected: "Returns a validation error",
+      edgeCases: ["Empty input"],
+    },
+  ],
 };
 it("redacts both directions and deduplicates stable findings", () => {
   expect(context.contents).not.toContain(line);
@@ -61,6 +71,12 @@ it("redacts both directions and deduplicates stable findings", () => {
   expect(read()).toEqual(read());
   expect(read().ai.fixes?.map((f) => f.findingId)).toEqual([read().extraFindings[0]?.id, "rule"]);
   expect(read().ai.tests).toHaveLength(1);
+  expect(read().ai.tests?.[0]).toMatchObject({
+    findingId: "rule",
+    purpose: "Reject invalid input",
+    expected: "Returns a validation error",
+    edgeCases: ["Empty input"],
+  });
 });
 it("prioritizes risky paths and bounds serialized data", () => {
   const other = Array.from({ length: 100 }, (_, i) => ({

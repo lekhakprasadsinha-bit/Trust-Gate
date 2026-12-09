@@ -179,6 +179,42 @@ describe("DiffInput", () => {
     };
   }
 
+  it("imports only on request and handles rejected or malformed responses", async () => {
+    const edit = vi.fn(),
+      setError = vi.fn(),
+      choose = vi.fn();
+    const review = makeReview({ mode: "rules", edit, setError, choose });
+    const render = () => collectElements(renderWithHooks(() => DiffInput({ review })));
+    const input = render().find((el) => el.props.id === "pr-url");
+    (input?.props.onChange as (e: { target: { value: string } }) => void)({
+      target: { value: "https://github.com/example/demo/pull/1" },
+    });
+    const fetchPr = vi.fn<typeof fetch>();
+    vi.stubGlobal("fetch", fetchPr);
+    flushEffects();
+    const click = (name: string) => {
+      const el = render().find((el) => el.props.children === name);
+      (el?.props.onClick as () => void)();
+    };
+    click("Try AI Review with sample");
+    expect(choose).toHaveBeenCalledWith("full");
+    expect(fetchPr).not.toHaveBeenCalled();
+    for (const response of [
+      new Response(null, { status: 404 }),
+      Response.json({}),
+      Response.json({ diff: cleanDiff, reference: "example/demo#1" }),
+    ]) {
+      fetchPr.mockResolvedValueOnce(response);
+      click("Load public diff");
+      await settleMicrotasks();
+    }
+    expect(setError).toHaveBeenCalledTimes(2);
+    expect(edit).toHaveBeenCalledWith(cleanDiff, "example/demo#1");
+    const toggle = render().find((el) => typeof el.props.choose === "function");
+    (toggle?.props.choose as (m: string) => void)("local");
+    expect(choose).toHaveBeenCalledWith("local");
+  });
+
   it("handles form submit, textarea edit, clear, and upload button click", () => {
     const review = makeReview({ error: "Invalid diff", busy: true });
     const tree = renderWithHooks(() => DiffInput({ review }));
@@ -417,4 +453,35 @@ describe("useAnalyze", () => {
     review = renderWithHooks(() => useAnalyze());
     expect(review.error).toBe("Analysis failed. Please retry.");
   });
+});
+
+it("rechecks selected patches, clears obsolete results and explains rejected changes", async () => {
+  const { Recheck } = await import("../../../src/web/components/Recheck.js");
+  const diff =
+    "diff --git a/app.ts b/app.ts\n--- a/app.ts\n+++ b/app.ts\n@@ -1 +1 @@\n-old\n+eval(input)";
+  const fixes = [
+    {
+      findingId: "risk",
+      patch: "--- a/app.ts\n+++ b/app.ts\n@@ -1 +1 @@\n-eval(input)\n+parse(input)",
+    },
+    { findingId: "bad", patch: "bad" },
+  ];
+  const render = () => collectElements(renderWithHooks(() => Recheck({ diff, fixes })));
+  const select = (i: number, checked: boolean) => {
+    const el = render().filter((x) => x.type === "input")[i];
+    (el?.props.onChange as (e: { target: { checked: boolean } }) => void)({ target: { checked } });
+  };
+  const run = () => {
+    const el = render().find((x) => x.type === "button");
+    (el?.props.onClick as () => void)();
+  };
+  const status = () => render().find((x) => x.props.role === "status")?.props.children;
+  select(0, true);
+  run();
+  expect(status()).toContain("Resolved:");
+  select(0, false);
+  expect(status()).toBe("");
+  select(1, true);
+  run();
+  expect(status()).toContain("Cannot recheck");
 });

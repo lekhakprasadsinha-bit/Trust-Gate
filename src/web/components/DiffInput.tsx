@@ -1,14 +1,51 @@
 // Built with Antigravity IDE
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { maxChars, validateUpload, ReviewError } from "../api/client.js";
 import type { useAnalyze } from "../hooks/useAnalyze.js";
+import { riskyDiff } from "../samples/diffs.js";
 import { SampleButtons } from "./SampleButtons.js";
 import { LocalOnlyToggle } from "./LocalOnlyToggle.js";
 export function DiffInput({ review: r }: { review: ReturnType<typeof useAnalyze> }) {
   const chooser = useRef<HTMLInputElement>(null),
     revision = useRef(0);
-  function edit(text: string, label?: string) {
+  const [prUrl, setPrUrl] = useState("");
+  const importRequest = useRef<AbortController | null>(null);
+  function cancelImport() {
+    importRequest.current?.abort();
     revision.current++;
+  }
+  useEffect(() => () => importRequest.current?.abort(), []);
+  async function importPr() {
+    cancelImport();
+    const id = revision.current;
+    const controller = new AbortController();
+    importRequest.current = controller;
+    try {
+      const response = await fetch("/api/public-pr?url=" + encodeURIComponent(prUrl), {
+        signal: controller.signal,
+      });
+      if (!response.ok) throw new Error();
+      const data: unknown = await response.json();
+      if (
+        !data ||
+        typeof data !== "object" ||
+        !("diff" in data) ||
+        typeof data.diff !== "string" ||
+        data.diff.length > maxChars ||
+        !("reference" in data) ||
+        typeof data.reference !== "string"
+      )
+        throw new Error();
+      if (!controller.signal.aborted && revision.current === id) edit(data.diff, data.reference);
+    } catch {
+      if (!controller.signal.aborted && revision.current === id)
+        r.setError(
+          "Could not load the public pull request. Check the URL, size, and service availability.",
+        );
+    }
+  }
+  function edit(text: string, label?: string) {
+    cancelImport();
     r.edit(text, label);
   }
   async function upload(file: File) {
@@ -32,6 +69,7 @@ export function DiffInput({ review: r }: { review: ReturnType<typeof useAnalyze>
       className="panel editor"
       onSubmit={(e) => {
         e.preventDefault();
+        cancelImport();
         void r.submit();
       }}
     >
@@ -55,6 +93,7 @@ export function DiffInput({ review: r }: { review: ReturnType<typeof useAnalyze>
       </div>
       <div className="editorbody">
         <SampleButtons edit={edit} />
+        {r.label.includes("#") && <p>Loaded PR: {r.label}</p>}
         <div className="codebox">
           <div className="codebar">
             <label htmlFor="diff">Unified diff</label>
@@ -91,10 +130,51 @@ export function DiffInput({ review: r }: { review: ReturnType<typeof useAnalyze>
             {r.error}
           </p>
         )}
-        <LocalOnlyToggle mode={r.mode} choose={r.choose} configuration={r.configuration} />
+        <LocalOnlyToggle
+          mode={r.mode}
+          choose={(mode) => {
+            cancelImport();
+            r.choose(mode);
+          }}
+          configuration={r.configuration}
+        />
         <button className="primary" disabled={r.busy} type="submit">
           {r.busy ? "Analyzing…" : "Analyze changes"} <span aria-hidden="true">→</span>
         </button>
+        <button
+          type="button"
+          onClick={() => {
+            edit(riskyDiff, "Risky AI PR");
+            r.choose("full");
+          }}
+        >
+          Try AI Review with sample
+        </button>
+        {r.mode !== "local" && (
+          <div className="pr-import">
+            <label htmlFor="pr-url">Public GitHub PR URL</label>
+            <input
+              id="pr-url"
+              value={prUrl}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  void importPr();
+                }
+              }}
+              onChange={(e) => {
+                cancelImport();
+                setPrUrl(e.target.value);
+              }}
+            />
+            <button type="button" onClick={() => void importPr()}>
+              Load public diff
+            </button>
+            <small>
+              Loading retrieves the public diff. Select Analyze changes to submit it for review.
+            </small>
+          </div>
+        )}
       </div>
     </form>
   );

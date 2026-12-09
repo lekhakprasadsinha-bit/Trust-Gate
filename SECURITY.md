@@ -21,4 +21,6 @@ Local Only runs the parser, detectors and scorer in browser memory. Online mode 
 
 The risky sample builds credential-like strings and suspicious instructions for demonstration. Treat its findings as intentional. The offline scanner's ignore file lists sample, fixture, detector and detector-test directories. These are directory-wide exclusions for self-scans. Review changes inside those paths independently.
 
-No formal penetration test or compliance certification is claimed. Proxy-trust hardening, transposition-aware package lookalike fixes, and regression/browser verification were performed with **Google Antigravity**.
+## Public import and remediation
+
+Public import is rate-limited per instance. The server accepts canonical HTTPS pull request URLs, constructs a fixed API destination, refuses redirects, and limits reads to six seconds, 200,000 characters and 300 files. Local Only hides remote import. Loading public code and sending it for review require separate actions. Candidate patches operate exclusively on a copy in browser memory. Generated tests and patches are displayed as text and require human review.

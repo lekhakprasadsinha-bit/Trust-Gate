@@ -50,7 +50,7 @@ export const prSizeDetector: Detector = {
         confidence: "high",
         evidence: totals,
         message: `Large pull request: ${totals}, too much to review carefully.`,
-        fix: `Split the pull request by area: ${summarizeAreas(counted)}.`,
+        fix: `Split the pull request by area: ${summarizeAreas(counted)}. Groups follow paths; check cross-area dependencies before splitting.`,
       }),
     ];
   },

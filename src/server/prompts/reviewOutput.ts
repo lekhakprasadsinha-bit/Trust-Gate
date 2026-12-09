@@ -24,7 +24,17 @@ const schema = z.strictObject({
     .max(12),
   fixes: z.array(z.strictObject({ reference: z.string().max(32), patch: field(8000) })).max(12),
   tests: z
-    .array(z.strictObject({ file: z.string().max(300), proposed: z.boolean(), code: field(8000) }))
+    .array(
+      z.strictObject({
+        file: z.string().max(300),
+        proposed: z.boolean(),
+        reference: z.string().max(32).optional(),
+        purpose: field(480).optional(),
+        expected: field(480).optional(),
+        edgeCases: z.array(field(240)).max(6).optional(),
+        code: field(8000),
+      }),
+    )
     .max(6),
 });
 function invalid(): never {
@@ -43,6 +53,7 @@ function checkedPatch(patch: string, path: string) {
     )
   )
     invalid();
+  if (!safePath(path)) invalid();
   return patch;
 }
 export function parseReviewOutput(
@@ -84,14 +95,25 @@ export function parseReviewOutput(
     if (!rule) invalid();
     fixes.push({ findingId: rule.id, patch: checkedPatch(fix.patch, rule.file) });
   }
-  const tests = data.tests.map(({ file, code, proposed }) => {
-    if (
-      !safePath(file) ||
-      (!files.has(file) && (!proposed || !/\.(?:spec|test)\.[cm]?[jt]sx?$/.test(file)))
-    )
-      invalid();
-    return { file, code };
-  });
+  const tests = data.tests.map(
+    ({ file, code, proposed, reference, purpose, expected, edgeCases }) => {
+      if (
+        !safePath(file) ||
+        (!files.has(file) && (!proposed || !/\.(?:spec|test)\.[cm]?[jt]sx?$/.test(file)))
+      )
+        invalid();
+      const rule = reference && context.references.get(reference);
+      if (reference !== undefined && !rule) invalid();
+      return {
+        file,
+        code,
+        ...(rule && { findingId: rule.id }),
+        ...(purpose && { purpose }),
+        ...(expected && { expected }),
+        ...(edgeCases && { edgeCases }),
+      };
+    },
+  );
   return {
     extraFindings: [...unique.values()],
     ai: {

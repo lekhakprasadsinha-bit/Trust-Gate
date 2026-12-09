@@ -5,6 +5,7 @@ import { DiffInput } from "./components/DiffInput.js";
 import { VerdictBanner } from "./components/VerdictBanner.js";
 import { FileRiskList } from "./components/FileRiskList.js";
 import { AiInsights } from "./components/AiInsights.js";
+import { Recheck } from "./components/Recheck.js";
 import { ChecklistExport } from "./components/ChecklistExport.js";
 import "./styles/dashboard.css";
 export function App() {
@@ -46,8 +47,15 @@ export function App() {
             <span>Last analyzed · {label}</span>
           </div>
           <div className="stack">
-            <FileRiskList result={result} />
+            <FileRiskList key={result.meta.analyzedAt} result={result} />
             <AiInsights result={result} local={mode === "local"} />
+            {review.snapshot.diff && result.ai.fixes?.length ? (
+              <Recheck
+                key={result.meta.analyzedAt + review.snapshot.diff}
+                diff={review.snapshot.diff}
+                fixes={result.ai.fixes}
+              />
+            ) : null}
             <ChecklistExport result={result} mode={mode} />
           </div>
         </section>

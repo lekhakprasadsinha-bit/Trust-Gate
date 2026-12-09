@@ -31,14 +31,14 @@ export function LocalOnlyToggle({
               choose(e.target.value === "rules" ? "rules" : "full");
             }}
           >
-            <option value="full">Rules + AI</option>
-            <option value="rules">Rules only</option>
+            <option value="full">AI Review</option>
+            <option value="rules">Online Rules</option>
           </select>
         </label>
       )}
       <p>
         {mode === "local"
-          ? "Runs in your browser. External package checks and AI review are off. Switching here cannot recall earlier submissions."
+          ? "Runs in your browser. External package checks and AI review are off. Turn off Local Only to select Online Rules or AI Review. Switching here cannot recall earlier submissions."
           : mode === "full"
             ? "Analyze sends the diff to the server. Redacted excerpts may go to the review provider. Remove sensitive material first."
             : "Analyze sends the diff to the server for rule and package checks."}{" "}

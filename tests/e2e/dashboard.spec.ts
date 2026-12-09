@@ -1,6 +1,6 @@
 // Built with Antigravity IDE
-// Updated with Google Antigravity: added real-browser clipboard verification.
-import { test, expect, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { test } from "./fixture.js";
 import AxeBuilder from "@axe-core/playwright";
 import { readFile } from "node:fs/promises";
 import { analyzeLocal } from "../../src/web/api/client.js";
@@ -284,4 +284,47 @@ test("real-browser clipboard handles denied permissions and copies checklist, pa
   ).toHaveText("Copied.");
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("sample test content");
   await page.unroute("**/api/analyze");
+});
+
+test("public diff import waits for submission and selective recheck stays local", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Try AI Review with sample" }).click();
+  const original =
+    "diff --git a/app.ts b/app.ts\n--- a/app.ts\n+++ b/app.ts\n@@ -1 +1 @@\n-old\n+eval(input)";
+  const result = analyzeLocal(original);
+  const finding = result.findings[0];
+  if (!finding) throw Error("Expected synthetic finding");
+  result.ai = {
+    status: "ok",
+    fixes: [
+      {
+        findingId: finding.id,
+        patch: "--- a/app.ts\n+++ b/app.ts\n@@ -1 +1 @@\n-eval(input)\n+parse(input)",
+      },
+    ],
+  };
+  let submissions = 0;
+  await page.route("**/api/public-pr?**", (r) =>
+    r.fulfill({ json: { diff: original, reference: "example/site#2" } }),
+  );
+  await page.route("**/api/analyze", (r) => {
+    submissions++;
+    return r.fulfill({ json: result });
+  });
+  await page.getByLabel("Public GitHub PR URL").fill("https://github.com/example/site/pull/2");
+  await page.getByLabel("Public GitHub PR URL").press("Enter");
+  await expect(page.locator("textarea")).toHaveValue(original);
+  expect(submissions).toBe(0);
+  await run(page);
+  await expect(page.locator(".filelabel")).toHaveText("example/site#2");
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download patch" }).click();
+  expect((await download).suggestedFilename()).toBe("suggestion.patch");
+  await page.getByRole("checkbox", { name: /Patch 1/ }).check();
+  await page.getByRole("button", { name: "Recheck selected patches" }).click();
+  await expect(page.getByText(/Local rules comparison:/)).toContainText("Resolved:");
+  expect(submissions).toBe(1);
+  await scan(page);
 });

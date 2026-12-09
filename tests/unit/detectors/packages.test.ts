@@ -1,5 +1,4 @@
 // Built with Antigravity IDE
-// Updated with Google Antigravity: added transposition-aware lookalike regression tests.
 import { describe, expect, it } from "vitest";
 import { popularPackages } from "../../../src/core/data/popularPackages.js";
 import {

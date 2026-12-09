@@ -10,6 +10,7 @@ import {
 } from "../api/client.js";
 import { riskyDiff } from "../samples/diffs.js";
 interface Snapshot {
+  diff?: string;
   result: ReturnType<typeof analyzeLocal>;
   mode: Mode;
   label: string;
@@ -79,7 +80,7 @@ export function useAnalyze() {
     try {
       const result = await analyze(diff, mode, signal);
       if (signal.aborted) return;
-      setSnapshot({ result, mode, label });
+      setSnapshot({ result, mode, label, diff });
       setNotice("Analysis complete.");
       setCompleted((n) => n + 1);
     } catch (e) {

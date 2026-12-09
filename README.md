@@ -10,7 +10,7 @@ TrustGate turns a unified diff into one pull-request decision: **MERGE**, **REVI
 
 Time saved generating code can be spent auditing it. DORA calls this the verification tax. A USENIX Security study observed invented package references in generated Python and JavaScript. Truffle Security identified 2,863 live Google API keys vulnerable to the specific access expansion it tested. These findings motivate checks for package names and credentials alongside changes to agent instructions, model references, tests, code and PR size.
 
-[DORA research](https://dora.dev/insights/balancing-ai-tensions/) · [Package hallucination study](https://www.usenix.org/conference/usenixsecurity25/presentation/spracklen) · [Key exposure report](https://trufflesecurity.com/blog/google-api-keys-werent-secrets-but-then-gemini-changed-the-rules)
+[DORA research](https://dora.dev/insights/balancing-ai-tensions/) Â· [Package hallucination study](https://www.usenix.org/conference/usenixsecurity25/presentation/spracklen) Â· [Key exposure report](https://trufflesecurity.com/blog/google-api-keys-werent-secrets-but-then-gemini-changed-the-rules)
 
 ## Run on Windows
 
@@ -37,7 +37,7 @@ Open http://localhost:8080. Local Only works without credentials. For optional o
 3. Select **Analyze changes**. Read the verdict, then inspect the highest-risk files, finding confidence and evidence. A MERGE verdict still requires normal human review.
 4. Copy the checklist or download Markdown. Review suggested patches and tests before applying or running them.
 
-[Risky sample verdict](docs/screens/block.jpg) · [Clean sample verdict](docs/screens/merge.jpg)
+[Risky sample verdict](docs/screens/block.jpg) Â· [Clean sample verdict](docs/screens/merge.jpg)
 
 After building, scan a saved diff offline:
 
@@ -61,44 +61,24 @@ The default exit codes are 0 for MERGE or REVIEW, 1 for BLOCK, and 2 for invalid
 
 ## How the decision works
 
-Multiply each rule finding's severity weight (critical 40, high 20, medium 8, low 3) by its confidence factor (high 1, medium 0.7, low 0.4). Subtract the sum from 100, round once, and floor at zero. A high-severity, medium-confidence finding and a low-severity, high-confidence finding yield **83** (100 − 14 − 3) and **REVIEW**. A critical rule finding with medium or high confidence triggers BLOCK at any score. Otherwise, any high finding or a score below 60 triggers REVIEW. All remaining results receive MERGE. The score is a heuristic. Advisory findings carry no voting weight.
+Multiply each rule finding's severity weight (critical 40, high 20, medium 8, low 3) by its confidence factor (high 1, medium 0.7, low 0.4). Subtract the sum from 100, round once, and floor at zero. A high-severity, medium-confidence finding and a low-severity, high-confidence finding yield **83** (100 âˆ’ 14 âˆ’ 3) and **REVIEW**. A critical rule finding with medium or high confidence triggers BLOCK at any score. Otherwise, any high finding or a score below 60 triggers REVIEW. All remaining results receive MERGE. The score is a heuristic. Advisory findings carry no voting weight.
 
 ## Developer workflows
 
-| Area                   | Output available to the reviewer                                    |
-| ---------------------- | ------------------------------------------------------------------- |
-| Debugging              | Evidence, file locations and optional explanations                  |
-| Testing assistance     | Missing-test findings and suggested test text for human review      |
-| Codebase intelligence  | File risk ranking within the supplied diff                          |
-| Developer productivity | Offline CLI and CI exit policy                                      |
-| Documentation          | Exportable Markdown checklist                                       |
-| Code review            | One deterministic verdict with separately labeled advisory findings |
-
-## Verification
-
-Measured on Windows with Node 24.22.1. Run the browser checks after building and installing their separate dependencies.
-
-```powershell
-npm.cmd ci --prefix tests/e2e
-node tests/e2e/node_modules/@playwright/test/cli.js install chromium
-npm.cmd run test:e2e
-npm.cmd run test:a11y
-```
-
-| Area                               | Implementation evidence                                                    | Command                                   | Observed status                                                                                                                                           |
-| ---------------------------------- | -------------------------------------------------------------------------- | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Code quality                       | ESLint, TypeScript and Prettier configurations                             | npm run lint / typecheck / format:check   | Verified                                                                                                                                                  |
-| Security and problem alignment     | Detector, scoring, proxy-trust, clean-fixture and API tests                | npm test                                  | 680 tests passed across 37 files                                                                                                                          |
-| Coverage                           | V8, configured core/server/CLI scope                                       | npm run test:coverage                     | Lines 99.12%, statements 98.09%, branches 94.22%, functions 99.04%. Lines by area: core 693/693, server 373/376, CLI 65/72                                |
-| Frontend                           | Instrumented modules in browser unit suite                                 | npm run test:frontend:coverage            | 32 tests, 184/185 lines (99.45%), branches 96.94%. This report does not measure every screen interaction                                                  |
-| Efficiency                         | Vite production output                                                     | npm run build                             | HTML 0.52 kB, JS 354.74 kB, CSS 6.36 kB. Gzip respectively 0.32, 111.84 and 2.23 kB                                                                       |
-| Accessibility and browser behavior | Keyboard, responsive, Local Only isolation, clipboard and axe in tests/e2e | npm run test:e2e / test:a11y / Lighthouse | 14 Playwright tests and 2 axe scans passed (0 violations); Lighthouse: Accessibility 100, Performance 99, Best Practices 96, SEO 91                       |
-| Service integration                | API integration tests, Dockerfile and CI workflow                          | npm test / npm run build                  | Mocked integration verified. Local Docker daemon not running, Node 22 runtime not installed locally, and GEMINI_API_KEY unset (live Gemini calls pending) |
-
-For the risky sample (`BLOCK`, Trust Score **0**: 1 Critical, 4 High, 0 Medium, 4 Low; Clean PR: `MERGE`, **100**), 100 warm iterations after one warm-up produced median local engine time **0.29 ms** and in-process rules API time **0.59 ms**, including JSON response consumption. The measurements used Node 24.22.1 on Windows with registry lookups disabled. Browser rendering, network transit and external review add separate costs. Screenshots use Chromium rendering the actual built assets with local file-backed requests.
+| Area                      | Command                                 | Observed status                                                                                                                                                            |
+| ------------------------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Static checks             | npm run lint / typecheck / format:check | ESLint, strict TypeScript and formatting checks passed.                                                                                                                    |
+| Unit and API integration  | npm test                                | 714 tests passed in 40 files, including HTTP requests through the serverless entry point.                                                                                  |
+| Core, server and CLI      | npm run test:coverage                   | 99.06% lines, 97.86% statements, 98.73% functions, 94.07% branches.                                                                                                        |
+| Frontend                  | npm run test:frontend:coverage          | 95.43% lines, 94.54% statements, 94.23% functions, 90.07% branches.                                                                                                        |
+| Production build          | npm run build                           | HTML 0.78 kB, JavaScript 360.61 kB, CSS 6.86 kB. Gzip sizes were 0.42, 113.63 and 2.30 kB respectively.                                                                    |
+| Browser and accessibility | npm run test:e2e / test:a11y            | 15 Chromium tests passed using in-process transport, including 2 dedicated axe tests. Zero violations in the tested states. Lighthouse was not measured for this revision. |
+| External services         | Live endpoint checks                    | Hosted API, live AI output, GitHub retrieval and npm verification remain unverified from this environment.                                                                 |
 
 TrustGate primarily inspects JavaScript and TypeScript changes. A diff lacks full repository and runtime context. False positives and missed risks are possible. Automated accessibility checks cover only tested states. See [architecture](ARCHITECTURE.md) and [security and reporting](SECURITY.md).
 
-## Acknowledgements
+## Review a public change
 
-Security audit fixes (`TRUST_PROXY_HOPS=0` direct-connection default and Cloud Run proxy-chain verification, transposition-aware package lookalike detection), real-browser clipboard and Lighthouse verification, and final documentation updates were completed with **Google Antigravity**.
+1. Start in Local Only and analyze the risky or clean sample. Review the rule deductions, detector counts and first recommended action.
+2. Turn off Local Only and select Online Rules or AI Review. Enter a public GitHub pull-request URL and choose **Load public diff**. Inspect the retrieved text before choosing **Analyze changes**. The sample review shortcut loads synthetic code and waits for this same submission.
+3. For a successful advisory review, inspect each patch and suggested test, then copy or download it. Select exact replacement patches and choose **Recheck selected patches** to compare two browser-only rule runs. Registry results can differ from the original online run. Test suggestions have not been executed.

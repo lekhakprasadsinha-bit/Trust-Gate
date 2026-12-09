@@ -1,5 +1,4 @@
 // Built with Antigravity IDE
-// Updated with Google Antigravity: hardened trusted-proxy IP extraction and direct-connection defaults.
 import { isIP } from "node:net";
 import type { MiddlewareHandler } from "hono";
 import { FixedWindowLimiter } from "../lib/fixedWindowLimiter.js";

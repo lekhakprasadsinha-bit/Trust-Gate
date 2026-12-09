@@ -41,7 +41,18 @@ const resultSchema = z.object({
     status: z.enum(["ok", "skipped", "unavailable"]),
     summary: z.string().optional(),
     fixes: z.array(z.object({ findingId: z.string(), patch: z.string() })).optional(),
-    tests: z.array(z.object({ file: z.string(), code: z.string() })).optional(),
+    tests: z
+      .array(
+        z.object({
+          file: z.string(),
+          code: z.string(),
+          findingId: z.string().optional(),
+          purpose: z.string().optional(),
+          expected: z.string().optional(),
+          edgeCases: z.array(z.string()).optional(),
+        }),
+      )
+      .optional(),
   }),
   meta: z.object({
     durationMs: z.number().nonnegative(),

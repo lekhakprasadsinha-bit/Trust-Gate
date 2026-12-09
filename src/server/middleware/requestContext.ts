@@ -21,6 +21,7 @@ const errors = {
   PAYLOAD_TOO_LARGE: [413, "Request body is too large."],
   UNSUPPORTED_MEDIA_TYPE: [415, "Expected application/json."],
   RATE_LIMITED: [429, "Too many requests."],
+  PR_UNAVAILABLE: [502, "Public pull request unavailable."],
   NO_DIFF: [422, "No diff files found."],
   TOO_MANY_FILES: [422, "Too many files."],
   INTERNAL: [500, "Internal server error."],

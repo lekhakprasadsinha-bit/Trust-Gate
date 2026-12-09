@@ -1,3 +1,4 @@
+// Built with Antigravity IDE
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 const port = Number(process.env.TRUSTGATE_TEST_PORT ?? 43179);
@@ -16,16 +17,19 @@ export default {
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
-  webServer: {
-    command: "node dist/node/server/index.js",
-    url: baseURL + "/api/health",
-    reuseExistingServer: false,
-    env: {
-      PORT: String(port),
-      NODE_ENV: "test",
-      GEMINI_API_KEY: "",
-      NPM_LOOKUP_ENABLED: "false",
-      RATE_LIMIT_PER_MINUTE: "1000",
-    },
-  },
+  webServer:
+    process.env.TRUSTGATE_BROWSER_TRANSPORT === "in-process"
+      ? undefined
+      : {
+          command: "node dist/node/server/index.js",
+          url: baseURL + "/api/health",
+          reuseExistingServer: false,
+          env: {
+            PORT: String(port),
+            NODE_ENV: "test",
+            GEMINI_API_KEY: "",
+            NPM_LOOKUP_ENABLED: "false",
+            RATE_LIMIT_PER_MINUTE: "1000",
+          },
+        },
 };

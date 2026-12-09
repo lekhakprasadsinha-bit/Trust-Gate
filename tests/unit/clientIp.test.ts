@@ -1,5 +1,4 @@
 // Built with Antigravity IDE
-// Updated with Google Antigravity: regression tests for direct connections, spoofed headers, and proxy chains.
 import { expect, it } from "vitest";
 import { clientIp } from "../../src/server/middleware/rateLimit.js";
 it.each([

@@ -63,6 +63,10 @@ export interface AiFix {
 }
 
 export interface AiTest {
+  findingId?: string;
+  purpose?: string;
+  expected?: string;
+  edgeCases?: string[];
   file: string;
   code: string;
 }
