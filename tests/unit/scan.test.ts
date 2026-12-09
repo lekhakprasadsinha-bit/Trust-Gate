@@ -122,6 +122,7 @@ it("applies root-relative directory and exact file rules", async () => {
     "samples-other/a.ts",
     "prod/example.ts",
     "samples/../prod.ts",
+    "samples/sub\\..\\..\\secret.ts",
   ]
     .map((p) => diff(p, googleApiKey()))
     .join("\n");
@@ -130,6 +131,7 @@ it("applies root-relative directory and exact file rules", async () => {
   expect(r.err).toContain("Ignored 2");
   expect(r.out).not.toContain(googleApiKey());
   expect(r.out).toContain("prod/example.ts");
+  expect(r.out).toContain("samples/sub\\\\..\\\\..\\\\secret.ts");
 });
 it("rejects wildcard ignore rules", async () => {
   await writeFile(join(cwd, ".trustgateignore"), "*");

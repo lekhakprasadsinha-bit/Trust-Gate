@@ -1,6 +1,7 @@
 // Built with Antigravity IDE
 import type { AnalysisResult } from "../../core/types.js";
 import { SEVERITY_WEIGHT, CONFIDENCE_FACTOR, findingWeight } from "../../core/scoring/score.js";
+import { showInvisible } from "../../core/detectors/text.js";
 import { redactSecrets } from "../../core/redact.js";
 import type { Mode } from "../api/client.js";
 export function VerdictBanner({
@@ -40,7 +41,7 @@ export function VerdictBanner({
               ? "Review before merging"
               : "Ready for human review"}
         </h3>
-        <p className="filelabel">{label}</p>
+        <p className="filelabel">{showInvisible(redactSecrets(label))}</p>
         <div className="score">
           <svg
             className={"ring " + r.verdict}

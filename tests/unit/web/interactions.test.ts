@@ -153,6 +153,7 @@ describe("DiffInput", () => {
       mode: "local" as const,
       choose: vi.fn(),
       snapshot: {
+        id: 0,
         result: {
           verdict: "merge" as const,
           trustScore: 100,
@@ -482,6 +483,29 @@ describe("useAnalyze", () => {
     vi.stubGlobal("JSON", { parse: JSON.parse.bind(JSON), stringify: originalStringify });
     review = renderWithHooks(() => useAnalyze());
     expect(review.error).toBe("Analysis failed. Please retry.");
+  });
+
+  it("assigns distinct snapshot ids for rapid analyses within the same millisecond", async () => {
+    vi.stubGlobal("document", { getElementById: vi.fn(() => null) });
+    vi.spyOn(Date.prototype, "toISOString").mockReturnValue("2026-12-10T00:00:00.000Z");
+
+    let review = renderWithHooks(() => useAnalyze());
+    const initialId = review.snapshot.id;
+
+    await review.submit();
+    review = renderWithHooks(() => useAnalyze());
+    const firstId = review.snapshot.id;
+
+    await review.submit();
+    review = renderWithHooks(() => useAnalyze());
+    const secondId = review.snapshot.id;
+
+    expect(firstId).toBeGreaterThan(initialId);
+    expect(secondId).toBeGreaterThan(firstId);
+    expect(review.snapshot.result.meta.analyzedAt).toBe("2026-12-10T00:00:00.000Z");
+
+    vi.restoreAllMocks();
+    resetHooks();
   });
 });
 

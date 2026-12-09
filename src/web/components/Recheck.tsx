@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { analyzeLocal } from "../api/client.js";
 import { applySuggestions } from "../api/recheck.js";
+import { showInvisible } from "../../core/detectors/text.js";
 import { redactSecrets } from "../../core/redact.js";
 import type { AiFix } from "../../core/types.js";
 import { compareRecovery, summarizeRecovery } from "../insights/recovery.js";
@@ -88,7 +89,7 @@ export function Recheck({
               setSelected(e.target.checked ? [...selected, i] : selected.filter((n) => n !== i));
             }}
           />{" "}
-          Patch {i + 1} · {redactSecrets(f.findingId)}
+          Patch {i + 1} · {showInvisible(redactSecrets(f.findingId))}
         </label>
       ))}
       <button
@@ -158,7 +159,7 @@ export function Recheck({
         Both versions run offline. Findings are matched by rule, path and line. Run your project
         tests to verify behavior.
       </small>
-      <p role="status">{redactSecrets(message)}</p>
+      <p role="status">{showInvisible(redactSecrets(message))}</p>
       <RecoveryTimeline outcome={outcome} />
     </section>
   );

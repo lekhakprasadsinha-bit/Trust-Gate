@@ -1,3 +1,4 @@
+// Built with Antigravity IDE
 import { defineConfig } from "vitest/config";
 
 /**

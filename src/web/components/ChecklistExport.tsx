@@ -55,12 +55,16 @@ function remediationPriorities(result: AnalysisResult) {
       action: redactSecrets(f.fix ?? f.message),
     }));
 }
-function block(value: string) {
+function block(value: string, indent = "    ") {
   return redactSecrets(value)
     .split(/\r\n|[\r\n]/)
-    .map((line) => "    " + line)
+    .map(
+      (line) =>
+        indent + line.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu, " ").replace(/@/g, "@\u200b"),
+    )
     .join("\n");
 }
+/** Formats a redacted Markdown review checklist with detector statuses, score math, and findings. */
 export function checklist(result: AnalysisResult, mode: Mode, comparison = "") {
   const statuses = detectorStatus(result);
   const breakdown = scoreBreakdown(result);
@@ -102,6 +106,7 @@ export function checklist(result: AnalysisResult, mode: Mode, comparison = "") {
             "Evidence: " + f.evidence,
             "Action: " + (f.fix ?? "Review this change manually."),
           ].join("\n"),
+          "      ",
         ),
       );
   }
@@ -121,6 +126,7 @@ export function checklist(result: AnalysisResult, mode: Mode, comparison = "") {
   );
   return lines.join("\n\n");
 }
+/** Serializes a redacted JSON audit report including detector statuses and score breakdown. */
 export function reportJson(result: AnalysisResult, mode: Mode, comparison = "") {
   return JSON.stringify(
     {
@@ -138,7 +144,12 @@ export function reportJson(result: AnalysisResult, mode: Mode, comparison = "") 
       candidateRecheck: comparison || null,
       limitations: checklist(result, mode).split("## Limitations").at(-1)?.trim(),
     },
-    (_key, value: unknown) => (typeof value === "string" ? redactSecrets(value) : value),
+    (_key, value: unknown) =>
+      typeof value === "string"
+        ? redactSecrets(value).replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (ch) =>
+            ch === "\n" || ch === "\t" ? ch : " ",
+          )
+        : value,
     2,
   );
 }
@@ -147,6 +158,7 @@ const FILE_NAMES = {
   json: "trustgate-review.json",
   sarif: "trustgate-review.sarif",
 } as const;
+/** Renders checklist COPY and Markdown/JSON/SARIF 2.1.0 download controls. */
 export function ChecklistExport({
   result,
   mode,
@@ -247,8 +259,9 @@ function inline(value: string) {
     .trim();
 }
 function codeSpan(value: string) {
-  return "`" + redactSecrets(value).replace(/[`\p{Cc}]/gu, "") + "`";
+  return "`" + redactSecrets(value).replace(/[`\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, "") + "`";
 }
+/** Builds an escaped, mention-safe GitHub pull request summary comment with redacted findings. */
 export function prComment(result: AnalysisResult, mode: Mode) {
   const rules = result.findings.filter((f) => f.source === "rule");
   const ai = result.findings.filter((f) => f.source === "ai");
@@ -326,6 +339,7 @@ export function prComment(result: AnalysisResult, mode: Mode) {
   );
   return lines.join("\n");
 }
+/** Generates a SHA-pinned, least-privilege GitHub Actions CI workflow enforcing `--min-score`. */
 export function ciWorkflow(minScore: number, failOn: "block" | "review") {
   return `name: TrustGate
 on:
@@ -370,6 +384,7 @@ jobs:
             | node .trustgate/dist/node/cli/scan.js --stdin --fail-on ${failOn} --min-score ${String(minScore)}
 `;
 }
+/** Interactive panel for copying PR comments and configuring a TrustGate CI gate workflow. */
 export function TeamExports({ result, mode }: { result: AnalysisResult; mode: Mode }) {
   const id = useId();
   const [minScore, setMinScore] = useState(70);

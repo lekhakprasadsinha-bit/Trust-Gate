@@ -25,6 +25,7 @@ export interface AnalyzeOptions {
 const SEVERITY_RANK: Record<Severity, number> = { critical: 3, high: 2, medium: 1, low: 0 };
 const CONFIDENCE_RANK: Record<Confidence, number> = { high: 2, medium: 1, low: 0 };
 
+/** Sorts findings by severity, confidence, file path, and line number. */
 export function compareFindings(a: Finding, b: Finding): number {
   const byRank =
     SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity] ||
@@ -55,10 +56,12 @@ function runDetectors(
   return { findings: [...findingsById.values()].sort(compareFindings), detectorsRun };
 }
 
+/** Parses a unified diff and evaluates all configured deterministic detectors. */
 export function analyzeDiff(diffText: string, options: AnalyzeOptions): AnalysisResult {
   return analyzeParsedDiff(parseDiff(diffText, { maxFiles: options.maxFiles }), options);
 }
 
+/** Runs deterministic detectors over pre-parsed files and redacts all output fields. */
 export function analyzeParsedDiff(files: DiffFile[], options: AnalyzeOptions): AnalysisResult {
   const startedAt = performance.now();
   const detectors = files.length > 0 ? options.detectors : [];
@@ -77,6 +80,7 @@ export function analyzeParsedDiff(files: DiffFile[], options: AnalyzeOptions): A
       ...finding,
       id: redactSecrets(finding.id),
       file: redactSecrets(finding.file),
+      evidence: redactSecrets(finding.evidence),
       message: redactSecrets(finding.message),
       ...(finding.fix !== undefined && { fix: redactSecrets(finding.fix) }),
     })),

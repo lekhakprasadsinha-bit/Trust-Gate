@@ -46,6 +46,7 @@ function consumeHunkLine(line: string, hunk: Hunk, file: FileDraft): boolean {
   if (/^[ +-].*-----((?:BEGIN|END) (?:[A-Z]+ )?PRIVATE KEY(?: BLOCK)?)-----/.test(line))
     file.containsPrivateKeyBoundary = true;
   if (marker === "+") {
+    if (hunk.newRemaining <= 0) return false;
     const text = line.slice(1);
     const clipped = text.length > MAX_LINE_LENGTH;
     file.addedLines.push({
@@ -56,9 +57,11 @@ function consumeHunkLine(line: string, hunk: Hunk, file: FileDraft): boolean {
     hunk.nextLine += 1;
     hunk.newRemaining -= 1;
   } else if (marker === "-") {
+    if (hunk.oldRemaining <= 0) return false;
     file.removedCount += 1;
     hunk.oldRemaining -= 1;
   } else if (marker === " ") {
+    if (hunk.oldRemaining <= 0 || hunk.newRemaining <= 0) return false;
     hunk.nextLine += 1;
     hunk.oldRemaining -= 1;
     hunk.newRemaining -= 1;
@@ -111,6 +114,10 @@ function toDiffFile({
   };
 }
 
+/**
+ * Parses a git or standard unified diff into normalized `DiffFile` entries with
+ * strict hunk-line bounds and clipped long-line previews.
+ */
 export function parseDiff(
   diffText: string,
   options: { maxFiles?: number | undefined } = {},
@@ -152,7 +159,11 @@ export function parseDiff(
       if (!current?.awaitsPathHeaders) current = openFile("", false);
       applyPathHeaders(current, line, lineAt(index + 1));
       index += 1;
-    } else if (line.startsWith("Binary files ") && line.endsWith(" differ")) {
+    } else if (
+      line.startsWith("Binary files ") &&
+      line.endsWith(" differ") &&
+      line.includes(" and ")
+    ) {
       if (!current?.awaitsPathHeaders) {
         current = openFile("", false);
         applyBinaryLine(current, line);

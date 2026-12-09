@@ -1,5 +1,7 @@
 // Built with Antigravity IDE
 import { useState } from "react";
+import { showInvisible } from "../core/detectors/text.js";
+import { redactSecrets } from "../core/redact.js";
 import { useAnalyze } from "./hooks/useAnalyze.js";
 import { SkipLink } from "./components/SkipLink.js";
 import { DiffInput } from "./components/DiffInput.js";
@@ -9,6 +11,7 @@ import { AiInsights } from "./components/AiInsights.js";
 import { Recheck } from "./components/Recheck.js";
 import { ChecklistExport, TeamExports } from "./components/ChecklistExport.js";
 import "./styles/dashboard.css";
+/** Root TrustGate workspace coordinating diff intake, analysis results, remediation, and exports. */
 export function App() {
   const review = useAnalyze();
   const [comparison, setComparison] = useState({ snapshot: review.snapshot, summary: "" });
@@ -47,16 +50,16 @@ export function App() {
             <h2 id="results" tabIndex={-1}>
               Analysis results
             </h2>
-            <span>Last analyzed · {label}</span>
+            <span>Last analyzed · {showInvisible(redactSecrets(label))}</span>
           </div>
           <div className="stack">
-            <FileRiskList key={result.meta.analyzedAt} result={result} />
+            <FileRiskList key={review.snapshot.id} result={result} />
             <div id="remediation">
               <AiInsights result={result} local={mode === "local"} />
             </div>
             {review.snapshot.diff ? (
               <Recheck
-                key={result.meta.analyzedAt + review.snapshot.diff}
+                key={review.snapshot.id}
                 diff={review.snapshot.diff}
                 fixes={result.ai.fixes ?? []}
                 onComparison={(summary) => {

@@ -9,6 +9,7 @@ import { rateLimit } from "../middleware/rateLimit.js";
 const publicUrl =
   /^https:\/\/github\.com\/([A-Za-z0-9-]{1,39})\/([A-Za-z0-9_.-]{1,100})\/pull\/([1-9]\d{0,9})\/?$/;
 
+/** Registers the SSRF-hardened GET route for importing public GitHub pull request diffs. */
 export function publicPrRoutes(config: Env, now: () => number, fetchPr: typeof fetch) {
   const app = new Hono<Runtime>();
   app.get("/", rateLimit(config.RATE_LIMIT_PER_MINUTE, config.TRUST_PROXY_HOPS, now), async (c) => {
@@ -51,15 +52,20 @@ export function publicPrRoutes(config: Env, now: () => number, fetchPr: typeof f
         decoder = new TextDecoder("utf-8", { fatal: true });
       let diff = "",
         bytes = 0;
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        bytes += value.length;
-        if (bytes > 800000) return errorResponse(c, "PAYLOAD_TOO_LARGE");
-        diff += decoder.decode(value, { stream: true });
-        if (diff.length > 200000) return errorResponse(c, "PAYLOAD_TOO_LARGE");
+      try {
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          bytes += value.length;
+          if (bytes > 800000) return errorResponse(c, "PAYLOAD_TOO_LARGE");
+          diff += decoder.decode(value, { stream: true });
+          if (diff.length > 200000) return errorResponse(c, "PAYLOAD_TOO_LARGE");
+        }
+        diff += decoder.decode();
+      } finally {
+        void reader.cancel().catch(() => undefined);
+        reader.releaseLock();
       }
-      diff += decoder.decode();
       if (!parseDiff(diff).length) return errorResponse(c, "NO_DIFF");
       return c.json({ diff, reference: `${owner}/${repo}#${number}` });
     } catch (error) {

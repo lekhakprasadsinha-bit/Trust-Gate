@@ -60,7 +60,7 @@ flowchart TD
   Verdict --> Report
 ```
 
-The scorer filters on rule provenance. Per-file risk is the rounded sum of file-specific weights capped at 100. Files are sorted by descending risk and then by path. The project verdict also considers critical confidence and high severity independently of the numeric score. Invalid, timed-out or unavailable advisory output leaves the completed rule review usable. See [weights, thresholds and worked example](README.md#how-the-decision-works).
+The scorer filters on rule provenance. Per-file risk is the rounded sum of file-specific weights capped at 100. Files are sorted by descending risk and then by path. The project verdict also considers critical confidence and high severity independently of the numeric score. Invalid, timed-out or unavailable advisory output leaves the completed rule review usable. See [weights, thresholds and worked example](README.md#scoring-formula--transparency-why-this-score).
 
 ## Deployment and verification
 
@@ -75,7 +75,7 @@ The scorer filters on rule provenance. Per-file risk is the rounded sum of file-
 
 The multistage container builds under Node 22, prunes development dependencies, runs Node directly under `tini -g --` as a non-root user, and defaults `TRUST_PROXY_HOPS=0` so direct container runs ignore client-supplied `X-Forwarded-For` headers. Package analysis validates scheme prefixes (`node:`, `bun:`, `jsr:`, `npm:`, `virtual:`, `https:`) and aliases (`$lib`, `~`, `@/`, `#`) before bounded Optimal String Alignment (restricted Damerau-Levenshtein) lookalike matching (`lodahs` vs `lodash`). CLI policy checks support both `--fail-on` (`block`/`review`) and numeric `--min-score N` (`0`–`100`). The GitHub Actions workflow runs installation, static checks, backend/frontend coverage, build and Chromium tests, and scans pull-request changes offline. Branch protection and cloud resources are external configuration.
 
-Unit tests live in `tests/unit`, API integration tests in `tests/integration`, synthetic diffs in `tests/fixtures`, and browser journeys in `tests/e2e`. The main coverage configuration instruments core, CLI and server modules except the server entry point. The separate frontend report measures instrumented web modules in the focused suite. See [verified metrics in README](README.md#verified-quality--security-metrics) for measured results.
+Unit tests live in `tests/unit`, API integration tests in `tests/integration`, synthetic diffs in `tests/fixtures`, and browser journeys in `tests/e2e`. The main coverage configuration instruments core, CLI and server modules except the server entry point. The separate frontend report measures instrumented web modules in the focused suite. See [verified engineering metrics in README](README.md#verified-engineering-metrics) for measured results.
 
 ## Catalog maintenance
 
@@ -85,4 +85,4 @@ The bundled snapshot was compared with the official schedule on December 9, 2026
 
 The browser explicitly requests a diff through GET /api/public-pr. The backend constructs a GitHub REST pull request URL from validated path components and requests the diff representation anonymously. Importing only populates the editor. Analysis uses the existing analysis endpoint and scoring pipeline. The completed review retains its input in tab memory for candidate comparison. Recheck only supports exact equal-length replacements of added lines in one hunk per patch. Overlaps and unsupported edits are rejected.
 
-The Vercel configuration (`vercel.json`) publishes the Vite build in `dist/web`, preserves `/api` and `/api/*` responses from SPA rewrites, and routes API requests through `api/[...route].ts`. The serverless handler constructs the same Hono application (`createApp()`) as the standalone Node server. Interactive Team Workflow exports generate Markdown PR checklists/comments, redacted JSON reports, and SHA-pinned GitHub Actions CI workflows (`--min-score` / `--fail-on`). Hosted routing and external service availability require live verification.
+The Vercel configuration (`vercel.json`) publishes the Vite build in `dist/web`, preserves `/api` and `/api/*` responses from SPA rewrites, and routes API requests through `api/[...route].ts`. The serverless handler constructs the same Hono application (`createApp()`) as the standalone Node server. Interactive Team Workflow exports generate Markdown PR checklists/comments, redacted JSON reports, SARIF 2.1.0 logs, and SHA-pinned GitHub Actions CI workflows (`--min-score` / `--fail-on`). Hosted routing and external service availability require live verification.

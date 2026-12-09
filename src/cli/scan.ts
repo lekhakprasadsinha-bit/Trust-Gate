@@ -104,6 +104,7 @@ function human(result: AnalysisResult) {
     );
   return lines.join("\n");
 }
+/** Runs the offline CLI policy gate against a diff file or stdin stream and returns exit code 0, 1, or 2. */
 export async function scan(args: string[], io: IO): Promise<number> {
   try {
     let values;
@@ -148,13 +149,11 @@ export async function scan(args: string[], io: IO): Promise<number> {
     if (!parsed.length || parsed.some((f) => !f.path))
       throw new InputError("Expected a nonempty unified diff.");
     const ignored = await ignoreRules(io.cwd);
+    const hasTraversal = (path: string) => /[\\\0]|(?:^|\/)\.\.?(?:\/|$)/.test(path);
     const files = parsed.filter(
       (f) =>
-        !ignored.some((rule) =>
-          rule.endsWith("/")
-            ? f.path.startsWith(rule) && !f.path.split("/").includes("..")
-            : f.path === rule,
-        ),
+        hasTraversal(f.path) ||
+        !ignored.some((rule) => (rule.endsWith("/") ? f.path.startsWith(rule) : f.path === rule)),
     );
     if (files.length < parsed.length)
       io.err(

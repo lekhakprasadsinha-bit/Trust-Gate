@@ -1,6 +1,7 @@
 // Built with Antigravity IDE
 import { useState } from "react";
 import type { AnalysisResult } from "../../core/types.js";
+import { showInvisible } from "../../core/detectors/text.js";
 import { redactSecrets } from "../../core/redact.js";
 import { FindingCard } from "./FindingCard.js";
 export function CopyButton({ text, label }: { text: string; label: string }) {
@@ -37,7 +38,7 @@ export function AiInsights({ result, local }: { result: AnalysisResult; local: b
       <div className="pad">
         {ai.status === "ok" ? (
           <>
-            <p>{redactSecrets(ai.summary ?? "Review complete.")}</p>
+            <p>{showInvisible(redactSecrets(ai.summary ?? "Review complete."))}</p>
             {result.findings
               .filter((f) => f.source === "ai")
               .map((f) => (
@@ -67,9 +68,9 @@ export function AiInsights({ result, local }: { result: AnalysisResult; local: b
               })),
             ].map((item, i) => (
               <div key={i}>
-                <h3>{redactSecrets(item.name)}</h3>
+                <h3>{showInvisible(redactSecrets(item.name))}</h3>
                 <small>Unverified suggestion</small>
-                {item.detail && <p>{redactSecrets(item.detail)}</p>}
+                {item.detail && <p>{showInvisible(redactSecrets(item.detail))}</p>}
                 {item.file.endsWith(".patch") && (
                   <small>Removed lines start with −. Added lines start with +.</small>
                 )}
@@ -129,8 +130,10 @@ export function AiInsights({ result, local }: { result: AnalysisResult; local: b
               ? "Local Only runs the rule detectors in your browser. AI insights are off."
               : ai.status === "unavailable"
                 ? "AI review is unavailable. The rule findings above are ready to review."
-                : redactSecrets(
-                    ai.summary ?? "AI review was skipped. Rule findings are available.",
+                : showInvisible(
+                    redactSecrets(
+                      ai.summary ?? "AI review was skipped. Rule findings are available.",
+                    ),
                   )}
           </p>
         )}

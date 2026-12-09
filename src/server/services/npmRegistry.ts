@@ -57,9 +57,11 @@ async function readPackage(response: Response): Promise<PackageLookup> {
       ? { exists: true, createdAt: created }
       : { exists: true };
   } finally {
+    void reader.cancel().catch(() => undefined);
     reader.releaseLock();
   }
 }
+/** Creates a bounded, deduplicated, TTL-cached client for verifying public npm packages. */
 export function createNpmRegistryClient({
   fetchFn,
   now,

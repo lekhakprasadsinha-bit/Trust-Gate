@@ -10,15 +10,18 @@ import {
 } from "../api/client.js";
 import { riskyDiff } from "../samples/diffs.js";
 interface Snapshot {
+  id: number;
   diff?: string;
   result: ReturnType<typeof analyzeLocal>;
   mode: Mode;
   label: string;
 }
+/** Manages diff input state, analysis modes, request cancellation, and deterministic snapshots. */
 export function useAnalyze() {
   const [diff, setDiff] = useState(riskyDiff),
     [mode, setMode] = useState<Mode>("local"),
     [snapshot, setSnapshot] = useState<Snapshot>(() => ({
+      id: 0,
       result: analyzeLocal(riskyDiff),
       mode: "local",
       label: "Risky AI PR",
@@ -81,7 +84,7 @@ export function useAnalyze() {
     try {
       const result = await analyze(diff, mode, signal);
       if (signal.aborted) return;
-      setSnapshot({ result, mode, label, diff });
+      setSnapshot((prev) => ({ id: prev.id + 1, result, mode, label, diff }));
       setNotice("Analysis complete.");
       setCompleted((n) => n + 1);
     } catch (e) {

@@ -1,5 +1,6 @@
 // Built with Antigravity IDE
 import type { AnalysisResult } from "../../core/types.js";
+import { showInvisible } from "../../core/detectors/text.js";
 import { redactSecrets } from "../../core/redact.js";
 import { buildRiskMatrix, cellAt, SEVERITY_SYMBOL } from "../insights/riskMatrix.js";
 
@@ -73,7 +74,7 @@ export function RiskMatrix({ result, detector, file, onSelect }: Props) {
                     onSelect(detector, file === path ? "" : path);
                   }}
                 >
-                  <code>{redactSecrets(path)}</code> ({total.count})
+                  <code>{showInvisible(redactSecrets(path))}</code> ({total.count})
                 </button>
               </th>
             ))}
@@ -96,8 +97,9 @@ export function RiskMatrix({ result, detector, file, onSelect }: Props) {
               </th>
               {matrix.files.map(({ path }) => {
                 const cell = cellAt(matrix, id, path);
+                const displayPath = showInvisible(redactSecrets(path));
                 return (
-                  <td key={path} data-file={redactSecrets(path)} data-empty={!cell}>
+                  <td key={path} data-file={displayPath} data-empty={!cell}>
                     {cell ? (
                       <button
                         type="button"
@@ -107,7 +109,7 @@ export function RiskMatrix({ result, detector, file, onSelect }: Props) {
                         }}
                       >
                         <span className="sr">
-                          {id} in {redactSecrets(path)},{" "}
+                          {id} in {displayPath},{" "}
                         </span>
                         <Count top={cell.top} count={cell.count} />
                       </button>

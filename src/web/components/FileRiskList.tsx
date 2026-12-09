@@ -1,6 +1,7 @@
 // Built with Antigravity IDE
 import { useState } from "react";
 import type { AnalysisResult } from "../../core/types.js";
+import { showInvisible } from "../../core/detectors/text.js";
 import { redactSecrets } from "../../core/redact.js";
 import { FindingCard } from "./FindingCard.js";
 import { RiskMatrix } from "./RiskMatrix.js";
@@ -101,7 +102,7 @@ export function FileRiskList({ result: r }: { result: AnalysisResult }) {
         return (
           <details key={f.path} open={findings.length > 0 && visible[0]?.file === f.path}>
             <summary>
-              <code>{redactSecrets(f.path)}</code>
+              <code>{showInvisible(redactSecrets(f.path))}</code>
               <span>{findings.length} findings</span>
               <b>Risk {f.riskScore}</b>
             </summary>
