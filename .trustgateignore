@@ -1,0 +1,7 @@
+# Paths TrustGate skips when analyzing this repository's own diffs.
+# Samples and fixtures contain intentionally risky content.
+src/web/samples/
+tests/fixtures/
+# Detector sources and their tests contain detection patterns on purpose.
+src/core/detectors/
+tests/unit/detectors/
