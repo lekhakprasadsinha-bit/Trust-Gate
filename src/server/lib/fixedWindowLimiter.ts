@@ -1,0 +1,36 @@
+// Built with Antigravity IDE
+interface Options {
+  limit: number;
+  windowMs: number;
+  maxKeys: number;
+  now: () => number;
+}
+export class FixedWindowLimiter {
+  private buckets = new Map<string, { count: number; end: number }>();
+  constructor(private options: Options) {}
+  hit(key: string) {
+    const { now, limit, windowMs, maxKeys } = this.options;
+    const time = now();
+    let bucket = this.buckets.get(key);
+    if (!bucket || bucket.end <= time) {
+      this.buckets.delete(key);
+      if (this.buckets.size >= maxKeys) {
+        for (const [k, b] of this.buckets) {
+          if (b.end > time) break;
+          this.buckets.delete(k);
+        }
+        const oldest = this.buckets.keys().next();
+        if (this.buckets.size >= maxKeys && !oldest.done) this.buckets.delete(oldest.value);
+      }
+      bucket = { count: 0, end: time + windowMs };
+      this.buckets.set(key, bucket);
+    }
+    const allowed = bucket.count < limit;
+    if (allowed) bucket.count++;
+    return {
+      allowed,
+      remaining: limit - bucket.count,
+      retryAfterSeconds: Math.ceil((bucket.end - time) / 1000),
+    };
+  }
+}
