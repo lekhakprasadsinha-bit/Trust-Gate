@@ -1,0 +1,29 @@
+<!-- Built with Antigravity IDE -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="12" fill="#09090B" />
+  <path
+    d="M32 15L14 23.5V40L10 44H19V26.8L32 20.7L45 26.8V44H54L50 40V23.5L32 15Z"
+    fill="#F8FAFC"
+  />
+  <path
+    d="M25.8 29.5L21.5 33.5L25.8 37.5"
+    stroke="#F8FAFC"
+    stroke-width="2.4"
+    stroke-linecap="butt"
+    stroke-linejoin="miter"
+  />
+  <path
+    d="M38.2 29.5L42.5 33.5L38.2 37.5"
+    stroke="#F8FAFC"
+    stroke-width="2.4"
+    stroke-linecap="butt"
+    stroke-linejoin="miter"
+  />
+  <path
+    d="M28 33.6L31.2 36.8L36.8 30.8"
+    stroke="#10B981"
+    stroke-width="2.9"
+    stroke-linecap="butt"
+    stroke-linejoin="miter"
+  />
+</svg>
