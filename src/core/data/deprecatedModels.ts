@@ -48,6 +48,7 @@ export const deprecatedModelData: {
     entry("gemini-2.5-computer-use-preview-10-2025", "2026-07-28", "gemini-3.8-flash"),
     entry("gemini-2.5-flash-image", "2027-03-15", "gemini-3.1-flash-lite-image"),
     entry("gemini-3.1-flash-lite", "2027-05-07", "gemini-3.5-flash-lite"),
+    entry("gemini-3.5-flash", null, "gemini-3.6-flash", "rerouted"),
     entry("gemini-3.7-flash", null, "gemini-3.8-flash", "rerouted"),
   ],
 };

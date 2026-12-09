@@ -42,18 +42,36 @@ function invalid(): never {
 }
 function checkedPatch(patch: string, path: string) {
   const [oldPath, newPath, ...body] = patch.replaceAll("\r\n", "\n").split("\n");
-  if (
-    oldPath !== "--- a/" + path ||
-    newPath !== "+++ b/" + path ||
-    !body[0]?.startsWith("@@ ") ||
-    !body.every(
-      (line) =>
-        /^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@/.test(line) ||
-        (/^[ +-]/.test(line) && !line.startsWith("--- ") && !line.startsWith("+++ ")),
-    )
-  )
-    invalid();
-  if (!safePath(path)) invalid();
+  if (!safePath(path) || oldPath !== "--- a/" + path || newPath !== "+++ b/" + path) invalid();
+  let index = 0;
+  let oldEnd = 0;
+  let newEnd = 0;
+  let changed = false;
+  while (index < body.length) {
+    const header = /^@@ -(\d{1,9})(?:,(\d{1,9}))? \+(\d{1,9})(?:,(\d{1,9}))? @@(?: .*)?$/.exec(
+      body[index++] ?? "",
+    );
+    if (!header) invalid();
+    const oldCount = Number(header[2] ?? 1),
+      newCount = Number(header[4] ?? 1);
+    const oldStart = Number(header[1]) - Number(oldCount > 0);
+    const newStart = Number(header[3]) - Number(newCount > 0);
+    if (oldStart < oldEnd || newStart < newEnd || oldStart - oldEnd !== newStart - newEnd)
+      invalid();
+    oldEnd = oldStart + oldCount;
+    newEnd = newStart + newCount;
+    let removed = 0,
+      added = 0;
+    while (removed < oldCount || added < newCount) {
+      const line = body[index++] ?? "";
+      if (!/^[ +-]/.test(line) || line.startsWith("--- ") || line.startsWith("+++ ")) invalid();
+      if (!line.startsWith("+")) removed++;
+      if (!line.startsWith("-")) added++;
+      if (!line.startsWith(" ")) changed = true;
+      if (removed > oldCount || added > newCount) invalid();
+    }
+  }
+  if (!changed) invalid();
   return patch;
 }
 export function parseReviewOutput(

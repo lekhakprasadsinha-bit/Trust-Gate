@@ -122,3 +122,17 @@ it.each([
 it.each(["", "{", "x".repeat(32001)])("rejects malformed payload %#", (raw) => {
   expect(() => parseReviewOutput(raw, context)).toThrow();
 });
+
+it.each([
+  patch.replace("-3 +3", "-3,2 +3"),
+  patch.replace("-3 +3", "-3 +4"),
+  patch + "\n@@ -3 +3 @@\n-old\n+new",
+  patch.replace("-old\n+new", " same"),
+])("rejects inconsistent or ambiguous patch hunks", (candidate) => {
+  expect(() =>
+    parseReviewOutput(
+      JSON.stringify({ ...output, fixes: [{ reference: "r0-0", patch: candidate }] }),
+      context,
+    ),
+  ).toThrow();
+});

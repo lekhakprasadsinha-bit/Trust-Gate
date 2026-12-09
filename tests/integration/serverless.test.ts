@@ -57,3 +57,16 @@ it("serves capabilities and rules analysis through the serverless adapter", asyn
   ).toContain('"verdict":"merge"');
   expect(await exchange("/api/unknown")).toContain("404 Not Found");
 });
+
+it("keeps the API root and unsupported endpoint methods out of SPA routing", async () => {
+  for (const reply of [await exchange("/api"), await exchange("/api/health", "{}")]) {
+    expect(reply).toMatch(/404 Not Found/);
+    expect(reply.toLowerCase()).toContain("application/json");
+    expect(reply).not.toContain("<html");
+  }
+  const wrongMethod = await exchange("/api/analyze");
+  expect(wrongMethod).toMatch(/405 Method Not Allowed/);
+  expect(wrongMethod.toLowerCase()).toContain("allow: post");
+  expect(wrongMethod.toLowerCase()).toContain("application/json");
+  expect(wrongMethod).not.toContain("<html");
+});

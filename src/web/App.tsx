@@ -1,4 +1,5 @@
 // Built with Antigravity IDE
+import { useState } from "react";
 import { useAnalyze } from "./hooks/useAnalyze.js";
 import { SkipLink } from "./components/SkipLink.js";
 import { DiffInput } from "./components/DiffInput.js";
@@ -10,6 +11,7 @@ import { ChecklistExport } from "./components/ChecklistExport.js";
 import "./styles/dashboard.css";
 export function App() {
   const review = useAnalyze();
+  const [comparison, setComparison] = useState({ snapshot: review.snapshot, summary: "" });
   const { result, mode, label } = review.snapshot;
   return (
     <>
@@ -24,6 +26,7 @@ export function App() {
           <nav aria-label="Workspace">
             <a href="#input">Diff input</a>
             <a href="#results">Results</a>
+            <a href="#remediation">Remediation</a>
           </nav>
         </div>
       </header>
@@ -48,15 +51,24 @@ export function App() {
           </div>
           <div className="stack">
             <FileRiskList key={result.meta.analyzedAt} result={result} />
-            <AiInsights result={result} local={mode === "local"} />
-            {review.snapshot.diff && result.ai.fixes?.length ? (
+            <div id="remediation">
+              <AiInsights result={result} local={mode === "local"} />
+            </div>
+            {review.snapshot.diff ? (
               <Recheck
                 key={result.meta.analyzedAt + review.snapshot.diff}
                 diff={review.snapshot.diff}
-                fixes={result.ai.fixes}
+                fixes={result.ai.fixes ?? []}
+                onComparison={(summary) => {
+                  setComparison({ snapshot: review.snapshot, summary });
+                }}
               />
             ) : null}
-            <ChecklistExport result={result} mode={mode} />
+            <ChecklistExport
+              result={result}
+              mode={mode}
+              comparison={comparison.snapshot === review.snapshot ? comparison.summary : ""}
+            />
           </div>
         </section>
         <footer>Sample diffs are synthetic and use fabricated credentials.</footer>

@@ -48,7 +48,13 @@ export const prSizeDetector: Detector = {
         file: PR_LEVEL_FILE,
         severity,
         confidence: "high",
-        evidence: totals,
+        evidence:
+          totals +
+          " (+" +
+          String(counted.reduce((n, f) => n + f.addedLines.length, 0)) +
+          " / -" +
+          String(counted.reduce((n, f) => n + f.removedCount, 0)) +
+          "). Medium above 400 lines or 15 files. High above 1000 lines or 40 files.",
         message: `Large pull request: ${totals}, too much to review carefully.`,
         fix: `Split the pull request by area: ${summarizeAreas(counted)}. Groups follow paths; check cross-area dependencies before splitting.`,
       }),

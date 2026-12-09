@@ -67,12 +67,16 @@ describe("deprecatedModels detector", () => {
     expect(scan("gemini-9.9-ultra")).toEqual([]);
   });
 
+  it("recognizes the documented 3.5 Flash reroute", () => {
+    expect(scan("gemini-3.5-flash")[0]?.message).toContain("Replacement: gemini-3.6-flash");
+  });
+
   it("holds a valid date and a replacement for every entry", () => {
     for (const { shutdownDate, replacement } of deprecatedModelData.entries) {
       expect(replacement).not.toBe("");
       if (shutdownDate === null) continue;
       expect(new Date(shutdownDate).toISOString().slice(0, 10)).toBe(shutdownDate);
     }
-    expect(deprecatedModelData.entries).toHaveLength(12);
+    expect(deprecatedModelData.entries).toHaveLength(13);
   });
 });

@@ -34,8 +34,8 @@ Open http://localhost:8080. Local Only works without credentials. For optional o
 
 1. Select **Risky AI PR** or **Clean PR**, paste a unified diff, or upload a patch. Samples and uploads populate the editor.
 2. Keep **Local Only** enabled for browser-side analysis. Disable it to send the diff to the backend for registry checks and optional advisory review. For direct connections, `TRUST_PROXY_HOPS` defaults to `0` (ignoring `X-Forwarded-For`); set `TRUST_PROXY_HOPS=1` on direct Cloud Run (`.run.app`) or `TRUST_PROXY_HOPS=2` behind a Google Cloud External Application Load Balancer.
-3. Select **Analyze changes**. Read the verdict, then inspect the highest-risk files, finding confidence and evidence. A MERGE verdict still requires normal human review.
-4. Copy the checklist or download Markdown. Review suggested patches and tests before applying or running them.
+3. Select **Analyze changes**. Read the verdict, inspect **Why this score?**, filter or search ranked file risks, and check finding confidence and evidence. A MERGE verdict still requires normal human review.
+4. Copy the checklist or download the redacted Markdown or JSON report. Review suggested patches, tests, and candidate rechecks before applying or running them.
 
 [Risky sample verdict](docs/screens/block.jpg) Â· [Clean sample verdict](docs/screens/merge.jpg)
 
@@ -65,15 +65,15 @@ Multiply each rule finding's severity weight (critical 40, high 20, medium 8, lo
 
 ## Developer workflows
 
-| Area                      | Command                                 | Observed status                                                                                                                                                            |
-| ------------------------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Static checks             | npm run lint / typecheck / format:check | ESLint, strict TypeScript and formatting checks passed.                                                                                                                    |
-| Unit and API integration  | npm test                                | 714 tests passed in 40 files, including HTTP requests through the serverless entry point.                                                                                  |
-| Core, server and CLI      | npm run test:coverage                   | 99.06% lines, 97.86% statements, 98.73% functions, 94.07% branches.                                                                                                        |
-| Frontend                  | npm run test:frontend:coverage          | 95.43% lines, 94.54% statements, 94.23% functions, 90.07% branches.                                                                                                        |
-| Production build          | npm run build                           | HTML 0.78 kB, JavaScript 360.61 kB, CSS 6.86 kB. Gzip sizes were 0.42, 113.63 and 2.30 kB respectively.                                                                    |
-| Browser and accessibility | npm run test:e2e / test:a11y            | 15 Chromium tests passed using in-process transport, including 2 dedicated axe tests. Zero violations in the tested states. Lighthouse was not measured for this revision. |
-| External services         | Live endpoint checks                    | Hosted API, live AI output, GitHub retrieval and npm verification remain unverified from this environment.                                                                 |
+| Area                      | Command                                 | Observed status                                                                                                                                                               |
+| ------------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Static checks             | npm run lint / typecheck / format:check | ESLint, strict TypeScript and formatting checks passed.                                                                                                                       |
+| Unit and API integration  | npm test                                | 722 tests passed in 40 files, including HTTP requests through the serverless entry point.                                                                                     |
+| Core, server and CLI      | npm run test:coverage                   | 99.08% lines, 97.84% statements, 98.74% functions, 94.03% branches.                                                                                                           |
+| Frontend                  | npm run test:frontend:coverage          | 98.96% lines, 97.71% statements, 99.29% functions, 92.06% branches.                                                                                                           |
+| Production build          | npm run build                           | HTML 0.82 kB, JavaScript 366.84 kB, CSS 7.31 kB. Gzip sizes were 0.45, 115.42 and 2.39 kB respectively.                                                                       |
+| Browser and accessibility | npm run test:e2e / test:a11y            | 15 Chromium tests passed against the built Node server, including 2 dedicated axe tests. Zero violations in the tested states. Lighthouse was not measured for this revision. |
+| External services         | Live endpoint checks                    | Hosted API, live AI output, GitHub retrieval and npm verification remain unverified from this environment.                                                                    |
 
 TrustGate primarily inspects JavaScript and TypeScript changes. A diff lacks full repository and runtime context. False positives and missed risks are possible. Automated accessibility checks cover only tested states. See [architecture](ARCHITECTURE.md) and [security and reporting](SECURITY.md).
 
@@ -81,4 +81,6 @@ TrustGate primarily inspects JavaScript and TypeScript changes. A diff lacks ful
 
 1. Start in Local Only and analyze the risky or clean sample. Review the rule deductions, detector counts and first recommended action.
 2. Turn off Local Only and select Online Rules or AI Review. Enter a public GitHub pull-request URL and choose **Load public diff**. Inspect the retrieved text before choosing **Analyze changes**. The sample review shortcut loads synthetic code and waits for this same submission.
-3. For a successful advisory review, inspect each patch and suggested test, then copy or download it. Select exact replacement patches and choose **Recheck selected patches** to compare two browser-only rule runs. Registry results can differ from the original online run. Test suggestions have not been executed.
+3. For a successful advisory review, inspect each patch and suggested test, then copy or download it. Select exact replacement patches and choose **Recheck selected patches** (or **Recheck edited diff locally**) to compare two browser-only rule runs. Registry results can differ from the original online run. Test suggestions have not been executed.
+
+Built with Antigravity IDE.

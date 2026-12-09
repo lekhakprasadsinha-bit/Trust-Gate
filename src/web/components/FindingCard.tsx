@@ -1,6 +1,7 @@
 // Built with Antigravity IDE
 import type { Finding } from "../../core/types.js";
 import { redactSecrets } from "../../core/redact.js";
+import { findingWeight } from "../../core/scoring/score.js";
 export function FindingCard({ finding: f }: { finding: Finding }) {
   return (
     <article className="finding">
@@ -9,6 +10,11 @@ export function FindingCard({ finding: f }: { finding: Finding }) {
         <span>{f.source === "ai" ? "AI advisory" : "Rule"}</span>
         <span>{f.detector}</span>
         <span>{f.confidence} confidence</span>
+        <span>
+          {f.source === "rule"
+            ? String(Number(findingWeight(f).toFixed(1))) + " point deduction"
+            : "No score deduction"}
+        </span>
       </div>
       <h4>{redactSecrets(f.message)}</h4>
       <code>

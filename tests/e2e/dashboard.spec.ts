@@ -81,14 +81,21 @@ test("keyboard controls, disclosure, result focus and clean sample", async ({ pa
   await expect(page.locator("#results")).toBeFocused();
   await expect(page.locator(".decision")).toContainText("MERGE");
   await expect(page.locator(".score strong")).toHaveText("100");
-  const disclosures = page.locator("summary");
-  for (let i = 0; i < (await disclosures.count()); i++) {
+  for (const name of ["Severity", "Detector", "Source", "File path"]) {
     await page.keyboard.press("Tab");
-    await expect(disclosures.nth(i)).toBeFocused();
+    await expect(page.getByLabel(name, { exact: true })).toBeFocused();
+  }
+  const disclosures = page
+    .locator("#results")
+    .locator("xpath=ancestor::section[1]")
+    .locator("summary");
+  for (const disclosure of await disclosures.all()) {
+    await page.keyboard.press("Tab");
+    await expect(disclosure).toBeFocused();
     await page.keyboard.press("Space");
-    await expect(page.locator("details").nth(i)).toHaveAttribute("open", "");
+    await expect(disclosure.locator("..")).toHaveAttribute("open", "");
     await page.keyboard.press("Enter");
-    await expect(page.locator("details").nth(i)).not.toHaveAttribute("open", "");
+    await expect(disclosure.locator("..")).not.toHaveAttribute("open", "");
   }
   for (const name of [/Copy checklist/, /Download Markdown/]) {
     await page.keyboard.press("Tab");
@@ -104,7 +111,7 @@ for (const ext of ["diff", "patch"])
       mimeType: "text/plain",
       buffer: Buffer.from(cleanDiff),
     });
-    await expect(page.locator("textarea")).toHaveValue(cleanDiff);
+    await expect(page.getByLabel("Unified diff", { exact: true })).toHaveValue(cleanDiff);
     await page.getByText("Local Only", { exact: true }).click();
     await page.getByLabel("Server review").selectOption("rules");
     await run(page);
@@ -130,7 +137,7 @@ for (const [width, height] of [
     );
     for (const control of [
       page.getByRole("checkbox"),
-      page.locator("textarea"),
+      page.getByLabel("Unified diff", { exact: true }),
       page.getByRole("button", { name: /Analyze changes/ }),
       page.getByRole("button", { name: /Download Markdown/ }),
     ])
@@ -149,7 +156,10 @@ test("@axe dashboard, expanded risk, invalid input, clean result and mobile", as
   await scan(page);
   await page.getByRole("button", { name: "Clear input" }).click();
   await run(page);
-  await expect(page.locator("textarea")).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByLabel("Unified diff", { exact: true })).toHaveAttribute(
+    "aria-invalid",
+    "true",
+  );
   await scan(page);
   await page.getByRole("button", { name: "Clean PR" }).click();
   await run(page);
@@ -315,7 +325,7 @@ test("public diff import waits for submission and selective recheck stays local"
   });
   await page.getByLabel("Public GitHub PR URL").fill("https://github.com/example/site/pull/2");
   await page.getByLabel("Public GitHub PR URL").press("Enter");
-  await expect(page.locator("textarea")).toHaveValue(original);
+  await expect(page.getByLabel("Unified diff", { exact: true })).toHaveValue(original);
   expect(submissions).toBe(0);
   await run(page);
   await expect(page.locator(".filelabel")).toHaveText("example/site#2");

@@ -1,6 +1,6 @@
 // Built with Antigravity IDE
 import type { AnalysisResult } from "../../core/types.js";
-import { findingWeight } from "../../core/scoring/score.js";
+import { SEVERITY_WEIGHT, CONFIDENCE_FACTOR, findingWeight } from "../../core/scoring/score.js";
 import { redactSecrets } from "../../core/redact.js";
 import type { Mode } from "../api/client.js";
 export function VerdictBanner({
@@ -62,10 +62,33 @@ export function VerdictBanner({
           {r.meta.detectorsRun.length} detectors ran · {r.files.length} files ·{" "}
           {Math.round(r.meta.durationMs)} ms
         </p>
-        <p>
-          Rule deductions: {Number(rules.reduce((sum, f) => sum + findingWeight(f), 0).toFixed(1))}{" "}
-          points before rounding and the zero floor.
-        </p>
+        <details>
+          <summary>Why this score?</summary>
+          <p>
+            Rule deductions:{" "}
+            {Number(rules.reduce((sum, f) => sum + findingWeight(f), 0).toFixed(1))} points.
+            Subtract the total from 100, round to the nearest integer, then apply a floor of zero.
+          </p>
+          <p>
+            Severity weights:{" "}
+            {Object.entries(SEVERITY_WEIGHT)
+              .map(([name, n]) => name + " " + String(n))
+              .join(", ")}
+            . Confidence multipliers:{" "}
+            {Object.entries(CONFIDENCE_FACTOR)
+              .map(([name, n]) => name + " \u00d7" + String(n))
+              .join(", ")}
+            .
+          </p>
+          <p>
+            {r.verdict === "block"
+              ? "A critical rule finding has medium or high confidence."
+              : r.verdict === "review"
+                ? "A high-severity rule finding or a score below 60 requires review."
+                : "The score is at least 60 and no rule meets a block or review condition."}{" "}
+            This score is a heuristic. Review the evidence and test the change.
+          </p>
+        </details>
         <p>
           <strong>Next action </strong>
           {redactSecrets(

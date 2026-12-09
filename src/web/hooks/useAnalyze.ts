@@ -68,6 +68,7 @@ export function useAnalyze() {
   }
   function choose(next: Mode) {
     reset();
+    if (next === mode) return;
     setConfiguration("");
     setMode(next);
   }

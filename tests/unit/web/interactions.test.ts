@@ -210,9 +210,39 @@ describe("DiffInput", () => {
     }
     expect(setError).toHaveBeenCalledTimes(2);
     expect(edit).toHaveBeenCalledWith(cleanDiff, "example/demo#1");
+
+    const prInput = render().find((el) => el.props.id === "pr-url");
+    let abortResolve!: (r: Response) => void;
+    fetchPr.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          abortResolve = resolve;
+        }),
+    );
+    const keyPrevent = vi.fn();
+    (prInput?.props.onKeyDown as (e: { key: string; preventDefault: () => void }) => void)({
+      key: "Enter",
+      preventDefault: keyPrevent,
+    });
+    expect(keyPrevent).toHaveBeenCalledTimes(1);
+    click("Cancel import");
+    abortResolve(Response.json({ diff: cleanDiff, reference: "example/demo#1" }));
+    await settleMicrotasks();
+
     const toggle = render().find((el) => typeof el.props.choose === "function");
     (toggle?.props.choose as (m: string) => void)("local");
     expect(choose).toHaveBeenCalledWith("local");
+  });
+
+  it("handles Cancel analysis button and empty DiffStats", () => {
+    const choose = vi.fn();
+    const review = makeReview({ diff: "", busy: true, mode: "rules", choose });
+    const elements = collectElements(renderWithHooks(() => DiffInput({ review })));
+    const cancelBtn = elements.find(
+      (el) => el.type === "button" && el.props.children === "Cancel analysis",
+    );
+    (cancelBtn?.props.onClick as (() => void) | undefined)?.();
+    expect(choose).toHaveBeenCalledWith("rules");
   });
 
   it("handles form submit, textarea edit, clear, and upload button click", () => {
@@ -484,4 +514,77 @@ it("rechecks selected patches, clears obsolete results and explains rejected cha
   select(1, true);
   run();
   expect(status()).toContain("Cannot recheck");
+
+  const riskyCandidate =
+    "diff --git a/app.ts b/app.ts\n--- a/app.ts\n+++ b/app.ts\n@@ -1 +1 @@\n-old\n+eval(input)\n+document.write(x)";
+  const ta = render().find((x) => x.type === "textarea");
+  (ta?.props.onChange as (e: { target: { value: string } }) => void)({
+    target: { value: riskyCandidate },
+  });
+  expect(status()).toBe("");
+  const editedBtn = render().find(
+    (x) => x.type === "button" && x.props.children === "Recheck edited diff locally",
+  );
+  (editedBtn?.props.onClick as (() => void) | undefined)?.();
+  expect(status()).toContain("Newly introduced:");
+  expect(status()).toContain("Remaining:");
+});
+
+it("filters findings in FileRiskList, resets filters, and stores Recheck comparisons in App", async () => {
+  const { FileRiskList } = await import("../../../src/web/components/FileRiskList.js");
+  const { App } = await import("../../../src/web/App.js");
+  const { analyzeLocal } = await import("../../../src/web/api/client.js");
+  const result = analyzeLocal(
+    [
+      "diff --git a/src/a.ts b/src/a.ts",
+      "--- a/src/a.ts",
+      "+++ b/src/a.ts",
+      "@@ -1 +1 @@",
+      "-const ok = 1;",
+      "+eval(userInput);",
+    ].join("\n"),
+  );
+  result.findings.push({
+    id: "ai-note",
+    detector: "missingTests",
+    severity: "low",
+    confidence: "low",
+    file: "src/b.ts",
+    evidence: "note",
+    message: "Add tests",
+    source: "ai",
+  });
+  const renderList = () => collectElements(renderWithHooks(() => FileRiskList({ result })));
+  const selects = () => renderList().filter((el) => el.type === "select");
+  (selects()[0]?.props.onChange as (e: { target: { value: string } }) => void)({
+    target: { value: "critical" },
+  });
+  const search = renderList().find((el) => el.props.type === "search");
+  (search?.props.onChange as (e: { target: { value: string } }) => void)({
+    target: { value: "nonexistent" },
+  });
+  expect(
+    renderList().some(
+      (el) => el.type === "p" && el.props.children === "No findings match these filters.",
+    ),
+  ).toBe(true);
+  const reset = renderList().find(
+    (el) => el.type === "button" && el.props.children === "Reset filters",
+  );
+  (reset?.props.onClick as (() => void) | undefined)?.();
+  expect(renderList().find((el) => el.props.role === "status")?.props.children).toEqual([
+    result.findings.length,
+    " of ",
+    result.findings.length,
+    " findings",
+  ]);
+
+  resetHooks();
+  const appTree = () => collectElements(renderWithHooks(() => App()));
+  const diffInput = appTree().find((el) => el.props.review !== undefined);
+  await (diffInput?.props.review as ReturnType<typeof useAnalyze> | undefined)?.submit();
+  const recheck = appTree().find((el) => typeof el.props.onComparison === "function");
+  (recheck?.props.onComparison as (s: string) => void)("Score changed +10");
+  const exp = appTree().find((el) => el.props.comparison === "Score changed +10");
+  expect(exp).toBeDefined();
 });

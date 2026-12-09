@@ -40,6 +40,7 @@ export function createApp(options: AppDeps = {}) {
   app.get("/api/capabilities", (c) => c.json(capabilities(deps)));
   app.route("/api/public-pr", publicPrRoutes(config, now, options.fetchPr ?? fetch));
   app.route("/api/analyze", analyzeRoutes(deps));
+  app.all("/api", (c) => errorResponse(c, "NOT_FOUND"));
   app.all("/api/*", (c) => errorResponse(c, "NOT_FOUND"));
   const root = options.staticDir ?? options.staticRoot ?? config.STATIC_DIR;
   if (existsSync(root)) {

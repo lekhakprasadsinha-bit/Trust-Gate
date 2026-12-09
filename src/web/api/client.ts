@@ -60,9 +60,6 @@ const resultSchema = z.object({
     analyzedAt: z.string(),
   }),
 });
-function isResult(value: unknown): value is AnalysisResult {
-  return resultSchema.safeParse(value).success;
-}
 export function validatedFiles(diff: string) {
   if (diff.length > maxChars) throw new ReviewError("Diff exceeds 200,000 characters.");
   if (!diff.trim()) throw new ReviewError("Paste a unified diff or choose a sample.");
@@ -113,8 +110,9 @@ export async function analyze(diff: string, mode: Mode, signal: AbortSignal) {
     body: JSON.stringify({ diff, mode }),
     signal,
   });
-  if (!isResult(data)) throw new ReviewError("The server returned an invalid analysis.");
-  return data;
+  const parsed = resultSchema.safeParse(data);
+  if (!parsed.success) throw new ReviewError("The server returned an invalid analysis.");
+  return parsed.data as AnalysisResult;
 }
 export async function capabilities(signal: AbortSignal) {
   const value = await request("/api/capabilities", { signal });

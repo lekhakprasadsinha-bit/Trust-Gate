@@ -247,7 +247,11 @@ function toFinding({ ref, text }: Candidate, assessment: Assessment): Finding {
 /** One note per file, so an offline run does not report every single package. */
 function unverifiedFindings(refs: readonly PackageRef[], ctx: DetectorContext): Finding[] {
   const byFile = new Map<string, PackageRef[]>();
-  for (const ref of refs) byFile.set(ref.file, [...(byFile.get(ref.file) ?? []), ref]);
+  for (const ref of refs) {
+    const group = byFile.get(ref.file);
+    if (group) group.push(ref);
+    else byFile.set(ref.file, [ref]);
+  }
 
   return Array.from(byFile, ([file, fileRefs]) => {
     const names = [...new Set(fileRefs.map(({ name }) => name))];

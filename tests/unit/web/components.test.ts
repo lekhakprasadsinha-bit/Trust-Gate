@@ -5,7 +5,11 @@ import { afterEach, expect, it, vi } from "vitest";
 import type { AnalysisResult, Finding } from "../../../src/core/types.js";
 import { capabilities, validatedFiles } from "../../../src/web/api/client.js";
 import { AiInsights } from "../../../src/web/components/AiInsights.js";
-import { checklist, ChecklistExport } from "../../../src/web/components/ChecklistExport.js";
+import {
+  checklist,
+  ChecklistExport,
+  reportJson,
+} from "../../../src/web/components/ChecklistExport.js";
 import { FileRiskList } from "../../../src/web/components/FileRiskList.js";
 import { FindingCard } from "../../../src/web/components/FindingCard.js";
 import { LocalOnlyToggle } from "../../../src/web/components/LocalOnlyToggle.js";
@@ -246,6 +250,55 @@ it("renders AiInsights across ok, skipped, and optional field branches", () => {
   );
   expect(minimalOkHtml).toContain("Clean summary.");
 
+  const linkedTestResult = makeResult({
+    findings: [
+      {
+        id: "r1",
+        detector: "secrets",
+        severity: "critical",
+        confidence: "high",
+        file: "src/auth.ts",
+        evidence: "token",
+        message: "Expose token",
+        source: "rule",
+      },
+    ],
+    ai: {
+      status: "ok",
+      fixes: [
+        {
+          findingId: "r1",
+          patch: "--- a/src/auth.ts\n+++ b/src/auth.ts\n@@ -1 +1 @@\n-bad\n+good",
+        },
+      ],
+      tests: [
+        {
+          findingId: "r1",
+          file: "tests/auth.test.ts",
+          purpose: "Verify token redaction",
+          expected: "Masks token",
+          edgeCases: ["empty header"],
+          code: "it('masks token', () => {})",
+        },
+      ],
+    },
+  });
+  const click = vi.fn();
+  const fakeAnchor = { href: "", download: "", click };
+  vi.stubGlobal("document", { createElement: vi.fn(() => fakeAnchor) });
+  vi.stubGlobal("URL", { createObjectURL: vi.fn(() => "blob:ai"), revokeObjectURL: vi.fn() });
+  vi.useFakeTimers();
+  const aiTree = AiInsights({ local: false, result: linkedTestResult });
+  for (const label of ["Download patch", "Download test"]) {
+    const btn = collectElements(aiTree).find(
+      (el) => el.type === "button" && [el.props.children].flat().join("") === label,
+    );
+    (btn?.props.onClick as (() => void) | undefined)?.();
+  }
+  expect(click).toHaveBeenCalledTimes(2);
+  expect(fakeAnchor.download).toBe("suggested-test.txt");
+  vi.advanceTimersByTime(1000);
+
   const skippedDefaultHtml = renderToStaticMarkup(
     createElement(AiInsights, {
       local: false,
@@ -289,6 +342,7 @@ it("exports ChecklistExport markdown and formats AI findings without line or fix
   const fakeLink = { href: "", download: "", click, remove };
 
   vi.stubGlobal("document", {
+    getElementById: vi.fn(),
     createElement: vi.fn(() => fakeLink),
     body: { append },
   });
@@ -309,4 +363,39 @@ it("exports ChecklistExport markdown and formats AI findings without line or fix
 
   vi.advanceTimersByTime(1000);
   expect(revokeObjectURL).toHaveBeenCalledWith("blob:review");
+
+  const jsonReport = reportJson(result, "rules", "Score delta: +20");
+  const parsedJson = JSON.parse(jsonReport) as {
+    detectorStatus: { detector: string; status: string }[];
+    scoreBreakdown: { ruleDeductions: number };
+    remediationPriorities: { file: string }[];
+    candidateRecheck: string;
+  };
+  expect(parsedJson.detectorStatus.find((d) => d.detector === "secrets")?.status).toBe("passed");
+  expect(parsedJson.detectorStatus.find((d) => d.detector === "packages")?.status).toBe("not-run");
+  expect(parsedJson.scoreBreakdown.ruleDeductions).toBe(0);
+  expect(parsedJson.remediationPriorities[0]?.file).toBe("src/util.ts");
+  expect(parsedJson.candidateRecheck).toBe("Score delta: +20");
+  expect(checklist(result, "rules", "Score delta: +20")).toContain("## Detector status");
+
+  const jsonBtn = collectElements(tree).find(
+    (el) => el.type === "button" && String(el.props.children).includes("Download JSON"),
+  );
+  (jsonBtn?.props.onClick as (() => void) | undefined)?.();
+  expect(fakeLink.download).toBe("trustgate-review.json");
+
+  const statusNode = { textContent: "" };
+  vi.stubGlobal("document", {
+    getElementById: vi.fn(() => statusNode),
+    createElement: vi.fn(() => fakeLink),
+    body: { append },
+  });
+  vi.stubGlobal("URL", {
+    createObjectURL: vi.fn(() => {
+      throw new Error("blob blocked");
+    }),
+    revokeObjectURL,
+  });
+  onClick?.();
+  expect(statusNode.textContent).toBe("Download failed. Use Copy checklist or retry.");
 });

@@ -541,7 +541,9 @@ small:empty {
     display: none;
   }
   .nav {
-    gap: 8px;
+    gap: 8px 12px;
+    flex-wrap: wrap;
+    padding: 10px 0;
   }
   .panelhead,
   .editorbody,
@@ -556,6 +558,7 @@ small:empty {
   }
   nav {
     gap: 12px;
+    flex-wrap: wrap;
   }
   .counts div + div {
     padding-left: 6px;
@@ -576,15 +579,47 @@ small:empty {
   gap: 0.5rem;
   margin-top: 1rem;
 }
+.pr-import input,
+.filters input,
+.filters select {
+  max-width: 100%;
+  color: #f8fafc;
+  background: #0d0f14;
+  border: 1px solid #2e323d;
+  border-radius: 5px;
+  padding: 7px 10px;
+  font: inherit;
+}
 .pr-import input {
   min-width: 0;
   width: 100%;
-  font: inherit;
+}
+.pad details {
+  margin: 10px 0;
+}
+.pad textarea {
+  border: 1px solid #2e323d;
+  border-radius: 5px;
+  margin: 6px 0 10px;
 }
 
 .patch-add {
-  color: #a6edbd;
+  color: #6ee7b7;
 }
 .patch-remove {
-  color: #ffbbbb;
+  color: #fca5a5;
+}
+
+.filters {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.filters label,
+.filter-field {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.85rem;
+  min-width: 0;
 }

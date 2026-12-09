@@ -1,55 +1,81 @@
 // Built with Antigravity IDE
-import { useEffect, useRef, useState } from "react";
-import { maxChars, validateUpload, ReviewError } from "../api/client.js";
+import { memo, useEffect, useRef, useState } from "react";
+import { maxChars, validatedFiles, validateUpload, ReviewError } from "../api/client.js";
 import type { useAnalyze } from "../hooks/useAnalyze.js";
 import { riskyDiff } from "../samples/diffs.js";
 import { SampleButtons } from "./SampleButtons.js";
 import { LocalOnlyToggle } from "./LocalOnlyToggle.js";
+
+const DiffStats = memo(function DiffStats({ diff }: { diff: string }) {
+  let files;
+  try {
+    files = validatedFiles(diff);
+  } catch {
+    return null;
+  }
+  return (
+    <small>
+      {files.length} files · +{files.reduce((n, f) => n + f.addedLines.length, 0)} / −
+      {files.reduce((n, f) => n + f.removedCount, 0)}
+    </small>
+  );
+});
 export function DiffInput({ review: r }: { review: ReturnType<typeof useAnalyze> }) {
   const chooser = useRef<HTMLInputElement>(null),
     revision = useRef(0);
   const [prUrl, setPrUrl] = useState("");
+  const [loading, setLoading] = useState(false);
   const importRequest = useRef<AbortController | null>(null);
   function cancelImport() {
     importRequest.current?.abort();
     revision.current++;
+    setLoading(false);
   }
   useEffect(() => () => importRequest.current?.abort(), []);
+  function edit(text: string, label?: string) {
+    cancelImport();
+    r.edit(text, label);
+  }
   async function importPr() {
     cancelImport();
     const id = revision.current;
     const controller = new AbortController();
     importRequest.current = controller;
+    setLoading(true);
     try {
       const response = await fetch("/api/public-pr?url=" + encodeURIComponent(prUrl), {
         signal: controller.signal,
       });
-      if (!response.ok) throw new Error();
+      if (!response.ok)
+        throw new ReviewError(
+          response.status === 404
+            ? "Pull request unavailable. Check that it exists and is public."
+            : "Could not load the public pull request. Check the URL, size, and service availability.",
+        );
       const data: unknown = await response.json();
       if (
         !data ||
         typeof data !== "object" ||
         !("diff" in data) ||
         typeof data.diff !== "string" ||
-        data.diff.length > maxChars ||
         !("reference" in data) ||
         typeof data.reference !== "string"
       )
         throw new Error();
+      validatedFiles(data.diff);
       if (!controller.signal.aborted && revision.current === id) edit(data.diff, data.reference);
-    } catch {
+    } catch (error) {
       if (!controller.signal.aborted && revision.current === id)
         r.setError(
-          "Could not load the public pull request. Check the URL, size, and service availability.",
+          error instanceof ReviewError ? error.message : "Could not load the public pull request.",
         );
+    } finally {
+      if (revision.current === id) setLoading(false);
     }
   }
-  function edit(text: string, label?: string) {
-    cancelImport();
-    r.edit(text, label);
-  }
   async function upload(file: File) {
-    const id = ++revision.current;
+    cancelImport();
+    const id = revision.current;
     try {
       validateUpload(file);
       const text = await file.text();
@@ -76,7 +102,7 @@ export function DiffInput({ review: r }: { review: ReturnType<typeof useAnalyze>
       <div className="panelhead">
         <h2>Diff input</h2>
         <button type="button" onClick={() => chooser.current?.click()}>
-          ↑ Upload file
+          Upload file
         </button>
         <input
           hidden
@@ -97,7 +123,7 @@ export function DiffInput({ review: r }: { review: ReturnType<typeof useAnalyze>
         <div className="codebox">
           <div className="codebar">
             <label htmlFor="diff">Unified diff</label>
-            <span>PATCH</span>
+            <span>{r.label}</span>
           </div>
           <textarea
             id="diff"
@@ -105,12 +131,13 @@ export function DiffInput({ review: r }: { review: ReturnType<typeof useAnalyze>
             spellCheck={false}
             aria-invalid={Boolean(r.error)}
             aria-describedby={r.error ? "diff-error diff-count" : "diff-count"}
-            placeholder="Paste a unified diff here…"
+            placeholder="Paste a unified diff here."
             onChange={(e) => {
               edit(e.target.value);
             }}
           />
         </div>
+        <DiffStats diff={r.diff} />
         <div className="under">
           <small id="diff-count">
             {r.diff.length.toLocaleString("en-US")} / 200,000 characters
@@ -139,8 +166,18 @@ export function DiffInput({ review: r }: { review: ReturnType<typeof useAnalyze>
           configuration={r.configuration}
         />
         <button className="primary" disabled={r.busy} type="submit">
-          {r.busy ? "Analyzing…" : "Analyze changes"} <span aria-hidden="true">→</span>
+          {r.busy ? "Analyzing…" : "Analyze changes"}
         </button>
+        {r.busy && (
+          <button
+            type="button"
+            onClick={() => {
+              r.choose(r.mode);
+            }}
+          >
+            Cancel analysis
+          </button>
+        )}
         <button
           type="button"
           onClick={() => {
@@ -156,9 +193,9 @@ export function DiffInput({ review: r }: { review: ReturnType<typeof useAnalyze>
             <input
               id="pr-url"
               value={prUrl}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  event.preventDefault();
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
                   void importPr();
                 }
               }}
@@ -167,9 +204,14 @@ export function DiffInput({ review: r }: { review: ReturnType<typeof useAnalyze>
                 setPrUrl(e.target.value);
               }}
             />
-            <button type="button" onClick={() => void importPr()}>
-              Load public diff
+            <button type="button" disabled={loading} onClick={() => void importPr()}>
+              {loading ? "Loading public diff…" : "Load public diff"}
             </button>
+            {loading && (
+              <button type="button" onClick={cancelImport}>
+                Cancel import
+              </button>
+            )}
             <small>
               Loading retrieves the public diff. Select Analyze changes to submit it for review.
             </small>

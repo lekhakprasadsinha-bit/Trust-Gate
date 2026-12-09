@@ -13,6 +13,9 @@ export default {
   outputDir: join(tmpdir(), "trustgate-browser-results-" + String(port)),
   use: {
     baseURL,
+    ...(process.env.TRUSTGATE_BROWSER_CHANNEL && {
+      channel: process.env.TRUSTGATE_BROWSER_CHANNEL,
+    }),
     browserName: "chromium",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
