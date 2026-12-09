@@ -7,7 +7,7 @@ import { VerdictBanner } from "./components/VerdictBanner.js";
 import { FileRiskList } from "./components/FileRiskList.js";
 import { AiInsights } from "./components/AiInsights.js";
 import { Recheck } from "./components/Recheck.js";
-import { ChecklistExport } from "./components/ChecklistExport.js";
+import { ChecklistExport, TeamExports } from "./components/ChecklistExport.js";
 import "./styles/dashboard.css";
 export function App() {
   const review = useAnalyze();
@@ -71,6 +71,7 @@ export function App() {
             />
           </div>
         </section>
+        <TeamExports result={result} mode={mode} />
         <footer>Sample diffs are synthetic and use fabricated credentials.</footer>
       </main>
     </>

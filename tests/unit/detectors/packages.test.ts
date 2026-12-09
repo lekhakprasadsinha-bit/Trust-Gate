@@ -115,6 +115,41 @@ describe("collectPackageRefs", () => {
     expect(names(spec)).toEqual([]);
   });
 
+  it.each([
+    'import { serve } from "bun:sqlite";',
+    'import test from "bun:test";',
+    'import routes from "virtual:generated-pages";',
+    'import pwa from "virtual:pwa-register/react";',
+    'import { page } from "$app/stores";',
+    'import Button from "$lib/components/Button.svelte";',
+    'import env from "$env/static/private";',
+    'import x from "jsr:@std/path";',
+    'import y from "npm:left-pad";',
+    'import z from "https://deno.land/x/mod.ts";',
+    'const w = await import("data:text/javascript,1");',
+    'const v = require("virtual:icons");',
+  ])("ignores scheme and alias specifier %s", (line) => {
+    expect(names(source(line))).toEqual([]);
+  });
+
+  it("does not flag scheme or alias imports as missing or unverified", () => {
+    const findings = run(
+      source(
+        'import { Database } from "bun:sqlite";',
+        'import routes from "virtual:generated-pages";',
+        'import Button from "$lib/Button.svelte";',
+      ),
+      {},
+      true,
+    );
+    expect(findings).toEqual([]);
+  });
+
+  it("still reads bare packages next to ignored specifiers", () => {
+    const spec = source('import a from "bun:test";', 'import b from "alpha";');
+    expect(names(spec)).toEqual(["alpha"]);
+  });
+
   it("reads install commands in agent rule files and stops at separators", () => {
     const spec = rules(
       "npm install -D alpha beta@1.2 && echo done",

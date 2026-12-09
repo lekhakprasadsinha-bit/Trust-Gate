@@ -49,8 +49,11 @@ const IMPORT_PATTERNS: readonly RegExp[] = [
   /^\s*import\s{0,10}["']([^"']+)["']/g,
   /(?<![.\w$])(?:require|import)\s{0,10}\(\s{0,10}["']([^"']+)["']\s{0,10}\)/g,
 ];
-/** Relative and absolute paths, path aliases and the node: scheme. */
-const NOT_BARE = /^(?:\.|\/|#|~|@\/|node:)/;
+/**
+ * Relative and absolute paths, path aliases ($lib, ~, @/) and scheme specifiers
+ * (node:, bun:, jsr:, npm:, virtual:, https:) that never resolve to a bare npm name.
+ */
+const NOT_BARE = /^(?:\.|\/|#|~|\$|@\/|[a-z][\w+.-]*:)/i;
 const NODE_BUILTINS = new Set(
   "assert async_hooks buffer child_process cluster console constants crypto dgram diagnostics_channel dns domain events fs http http2 https inspector module net os path perf_hooks process punycode querystring readline repl stream string_decoder sys timers tls trace_events tty url util v8 vm wasi worker_threads zlib".split(
     " ",

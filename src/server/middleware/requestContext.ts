@@ -22,6 +22,8 @@ const errors = {
   UNSUPPORTED_MEDIA_TYPE: [415, "Expected application/json."],
   RATE_LIMITED: [429, "Too many requests."],
   PR_UNAVAILABLE: [502, "Public pull request unavailable."],
+  PR_RATE_LIMITED: [429, "GitHub rate limit reached. Retry later or paste the diff."],
+  PR_TIMEOUT: [504, "GitHub did not respond in time. Retry or paste the diff."],
   NO_DIFF: [422, "No diff files found."],
   TOO_MANY_FILES: [422, "Too many files."],
   INTERNAL: [500, "Internal server error."],

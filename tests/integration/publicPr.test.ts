@@ -42,6 +42,61 @@ it.each([
   const { get } = setup(() => Promise.resolve(new Response(body, { status })));
   expect((await get(url)).status).toBe(expected);
 });
+it.each([410, 451])("maps a removed or blocked PR (%i) to 404", async (status) => {
+  const { get } = setup(() => Promise.resolve(new Response("", { status })));
+  const response = await get(url);
+  expect(response.status).toBe(404);
+  expect(await response.json()).toMatchObject({ error: { code: "NOT_FOUND" } });
+});
+it.each([
+  [429, { "retry-after": "30" }, "30"],
+  [429, { "retry-after": "99999" }, null],
+  [429, { "retry-after": "soon" }, null],
+  [403, { "x-ratelimit-remaining": "0", "retry-after": "5" }, "5"],
+] as const)("reports GitHub rate limits (%i)", async (status, headers, retryAfter) => {
+  const { get } = setup(() => Promise.resolve(new Response("", { status, headers })));
+  const response = await get(url);
+  expect(response.status).toBe(429);
+  expect(response.headers.get("retry-after")).toBe(retryAfter);
+  expect(await response.json()).toMatchObject({ error: { code: "PR_RATE_LIMITED" } });
+});
+it("treats a plain 403 as unavailable rather than rate limited", async () => {
+  const { get } = setup(() => Promise.resolve(new Response("", { status: 403 })));
+  expect((await get(url)).status).toBe(502);
+});
+it("maps an upstream 504 gateway timeout to PR_UNAVAILABLE", async () => {
+  const { get } = setup(() => Promise.resolve(new Response("", { status: 504 })));
+  const response = await get(url);
+  expect(response.status).toBe(502);
+  expect(await response.json()).toMatchObject({ error: { code: "PR_UNAVAILABLE" } });
+});
+it("returns 504 PR_TIMEOUT when GitHub does not answer in time", async () => {
+  vi.useFakeTimers();
+  try {
+    const hanging = vi.fn<typeof fetch>(
+      (_input, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => {
+            reject(new DOMException("aborted", "AbortError"));
+          });
+        }),
+    );
+    const app = createApp({ config: loadEnv({ LOG_LEVEL: "error" }), fetchPr: hanging });
+    const pending = app.request("/api/public-pr?url=" + encodeURIComponent(url));
+    await vi.advanceTimersByTimeAsync(6000);
+    const response = await pending;
+    expect(response.status).toBe(504);
+    expect(await response.json()).toMatchObject({ error: { code: "PR_TIMEOUT" } });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+it("rejects a declared oversize body before reading it", async () => {
+  const { get } = setup(() =>
+    Promise.resolve(new Response(cleanDiff, { headers: { "content-length": "900000" } })),
+  );
+  expect((await get(url)).status).toBe(413);
+});
 it("handles transport errors", async () => {
   const { get } = setup(() => Promise.reject(new Error()));
   expect((await get(url)).status).toBe(502);

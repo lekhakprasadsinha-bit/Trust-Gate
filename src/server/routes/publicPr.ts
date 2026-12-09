@@ -31,8 +31,20 @@ export function publicPrRoutes(config: Env, now: () => number, fetchPr: typeof f
           credentials: "omit",
         },
       );
-      if (response.status === 404) return errorResponse(c, "NOT_FOUND");
+      if (response.status === 404 || response.status === 410 || response.status === 451)
+        return errorResponse(c, "NOT_FOUND");
+      if (
+        response.status === 429 ||
+        (response.status === 403 && response.headers.get("x-ratelimit-remaining") === "0")
+      ) {
+        const retry = Number(response.headers.get("retry-after"));
+        if (Number.isInteger(retry) && retry > 0 && retry <= 3600)
+          c.header("Retry-After", String(retry));
+        return errorResponse(c, "PR_RATE_LIMITED");
+      }
       if (!response.ok || !response.body) return errorResponse(c, "PR_UNAVAILABLE");
+      const length = Number(response.headers.get("content-length"));
+      if (length > 800000) return errorResponse(c, "PAYLOAD_TOO_LARGE");
       const reader = response.body.getReader(),
         decoder = new TextDecoder("utf-8", { fatal: true });
       let diff = "",
@@ -49,7 +61,8 @@ export function publicPrRoutes(config: Env, now: () => number, fetchPr: typeof f
       if (!parseDiff(diff).length) return errorResponse(c, "NO_DIFF");
       return c.json({ diff, reference: `${owner}/${repo}#${number}` });
     } catch (error) {
-      return errorResponse(c, error instanceof DiffParseError ? error.code : "PR_UNAVAILABLE");
+      if (error instanceof DiffParseError) return errorResponse(c, error.code);
+      return errorResponse(c, controller.signal.aborted ? "PR_TIMEOUT" : "PR_UNAVAILABLE");
     } finally {
       clearTimeout(timer);
       controller.abort();

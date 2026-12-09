@@ -13,11 +13,12 @@ import { redactSecrets } from "../core/redact.js";
 import type { AnalysisResult } from "../core/types.js";
 
 const help = `TrustGate offline diff scanner
-Usage: npm run --silent scan -- [--file PATH | --stdin] [--format text|json] [--fail-on block|review]
+Usage: npm run --silent scan -- [--file PATH | --stdin] [--format text|json] [--fail-on block|review] [--min-score N]
   --file PATH    Read a UTF-8 unified diff from a regular file.
   --stdin        Read a piped UTF-8 diff (default).
   --format       Print human-readable text (default) or an AnalysisResult JSON object.
   --fail-on      Fail on block (default), or on review and block.
+  --min-score N  Also fail when the Trust Score is below N (0-100).
   --help, -h     Show this help.
 Exit codes: 0 acceptable, 1 policy violation, 2 invalid input or operational error.
 Reads .trustgateignore from the working directory. Offline package existence is unverified.`;
@@ -115,6 +116,7 @@ export async function scan(args: string[], io: IO): Promise<number> {
           stdin: { type: "boolean" },
           format: { type: "string", default: "text" },
           "fail-on": { type: "string", default: "block" },
+          "min-score": { type: "string" },
           help: { type: "boolean", short: "h" },
         },
       }));
@@ -128,7 +130,8 @@ export async function scan(args: string[], io: IO): Promise<number> {
     if (
       (values.file !== undefined && (!values.file || values.stdin)) ||
       !["json", "text"].includes(values.format) ||
-      !["review", "block"].includes(values["fail-on"])
+      !["review", "block"].includes(values["fail-on"]) ||
+      (values["min-score"] !== undefined && !/^(?:100|[1-9]?\d)$/.test(values["min-score"]))
     )
       throw new InputError("Invalid options. Use --help.");
     if (!values.file && io.interactive) throw new InputError("Pipe a diff or specify --file.");
@@ -170,8 +173,18 @@ export async function scan(args: string[], io: IO): Promise<number> {
       io.err("Offline scan: external package existence is unverified.");
     } else io.out(human(result));
     if (result.verdict === "review") io.err("Warning: manual review recommended.");
+    const minScore = values["min-score"] === undefined ? 0 : Number(values["min-score"]);
+    if (result.trustScore < minScore)
+      io.err(
+        "Trust Score " +
+          String(result.trustScore) +
+          " is below the minimum of " +
+          String(minScore) +
+          ".",
+      );
     return result.verdict === "block" ||
-      (result.verdict === "review" && values["fail-on"] === "review")
+      (result.verdict === "review" && values["fail-on"] === "review") ||
+      result.trustScore < minScore
       ? 1
       : 0;
   } catch (error) {

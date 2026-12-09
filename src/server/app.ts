@@ -38,6 +38,11 @@ export function createApp(options: AppDeps = {}) {
   });
   app.get("/api/health", (c) => c.json({ status: "ok" }));
   app.get("/api/capabilities", (c) => c.json(capabilities(deps)));
+  for (const path of ["/api/health", "/api/capabilities", "/api/public-pr"])
+    app.on(["POST", "PUT", "PATCH", "DELETE"], path, (c) => {
+      c.header("Allow", "GET, HEAD");
+      return errorResponse(c, "METHOD_NOT_ALLOWED");
+    });
   app.route("/api/public-pr", publicPrRoutes(config, now, options.fetchPr ?? fetch));
   app.route("/api/analyze", analyzeRoutes(deps));
   app.all("/api", (c) => errorResponse(c, "NOT_FOUND"));

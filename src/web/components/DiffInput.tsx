@@ -50,7 +50,11 @@ export function DiffInput({ review: r }: { review: ReturnType<typeof useAnalyze>
         throw new ReviewError(
           response.status === 404
             ? "Pull request unavailable. Check that it exists and is public."
-            : "Could not load the public pull request. Check the URL, size, and service availability.",
+            : response.status === 429
+              ? "GitHub or TrustGate rate limit reached. Retry shortly or paste the diff."
+              : response.status === 504
+                ? "GitHub did not respond in time. Retry or paste the diff."
+                : "Could not load the public pull request. Check the URL, size, and service availability.",
         );
       const data: unknown = await response.json();
       if (

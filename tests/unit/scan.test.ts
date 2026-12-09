@@ -67,6 +67,43 @@ it("warns on REVIEW and enforces the stricter policy", async () => {
   expect(normal.err).toContain("Warning");
   expect((await run(["--fail-on", "review"], input)).code).toBe(1);
 });
+it.each([
+  ["--min-score", "101"],
+  ["--min-score", "-1"],
+  ["--min-score", "abc"],
+  ["--min-score", "50.5"],
+  ["--min-score", "007"],
+  ["--min-score", ""],
+])("rejects invalid --min-score %s %s", async (...args) => {
+  const r = await run(args);
+  expect(r.code).toBe(2);
+  expect(r.err).toMatch(/^Invalid (?:options|arguments)\. Use --help\.$/);
+});
+it("documents --min-score in help", async () => {
+  expect((await run(["--help"])).out).toContain("--min-score N");
+});
+it.each(["0", "50", "100"])("passes a clean diff at --min-score %s", async (score) => {
+  const r = await run(["--min-score", score]);
+  expect(r.code).toBe(0);
+  expect(r.err).not.toContain("below the minimum");
+});
+it("fails a REVIEW diff whose score is below --min-score", async () => {
+  const input = diff("x.ts", "eval(input);");
+  const json = await run(["--format", "json"], input);
+  const { trustScore } = JSON.parse(json.out) as { trustScore: number };
+  expect(trustScore).toBeLessThan(100);
+  const strict = await run(["--min-score", String(trustScore + 1)], input);
+  expect(strict.code).toBe(1);
+  expect(strict.err).toContain(
+    "Trust Score " + String(trustScore) + " is below the minimum of " + String(trustScore + 1),
+  );
+  const lenient = await run(["--min-score", String(trustScore)], input);
+  expect(lenient.code).toBe(0);
+  expect(lenient.err).not.toContain("below the minimum");
+});
+it("keeps BLOCK failing even with --min-score 0", async () => {
+  expect((await run(["--min-score", "0"], riskyDiff)).code).toBe(1);
+});
 it.each(["", "not a diff", "diff --git a/x b/x", "x".repeat(200001)])(
   "rejects malformed or oversized input %#",
   async (input) => {

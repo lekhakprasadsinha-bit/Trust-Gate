@@ -59,9 +59,15 @@ it("serves capabilities and rules analysis through the serverless adapter", asyn
 });
 
 it("keeps the API root and unsupported endpoint methods out of SPA routing", async () => {
-  for (const reply of [await exchange("/api"), await exchange("/api/health", "{}")]) {
-    expect(reply).toMatch(/404 Not Found/);
-    expect(reply.toLowerCase()).toContain("application/json");
+  const root = await exchange("/api");
+  expect(root).toMatch(/404 Not Found/);
+  expect(root.toLowerCase()).toContain("application/json");
+  expect(root).not.toContain("<html");
+  for (const path of ["/api/health", "/api/capabilities", "/api/public-pr"]) {
+    const reply = await exchange(path, "{}");
+    expect(reply).toMatch(/405 Method Not Allowed/);
+    expect(reply.toLowerCase()).toContain("allow: get, head");
+    expect(reply).toContain('"code":"METHOD_NOT_ALLOWED"');
     expect(reply).not.toContain("<html");
   }
   const wrongMethod = await exchange("/api/analyze");

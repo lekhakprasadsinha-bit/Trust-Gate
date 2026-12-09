@@ -22,6 +22,7 @@ function classify(error: unknown): Category {
     typeof error === "object" && error !== null && "status" in error ? error.status : undefined;
   if (
     status === 404 ||
+    status === 408 ||
     status === 429 ||
     status === 500 ||
     status === 502 ||
